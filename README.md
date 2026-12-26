@@ -1,5 +1,9 @@
 # Evrak Asistanı
 
+[![Evrak Asistanı tanıtım videosu, izlemek için tıkla](docs/tanitim.gif)](https://github.com/Avdylresuldev/lojistik-evrak-asistani/raw/main/docs/tanitim.mp4)
+
+**[Tanıtım videosunu izle](https://github.com/Avdylresuldev/lojistik-evrak-asistani/raw/main/docs/tanitim.mp4)** (3 dakika, Türkçe, sesli). Ses bilgisayarla üretildi, videodaki firmalar ve belgeler uydurma.
+
 Lojistik firmasına gelen fatura, irsaliye ve gümrük beyannamesini okur, birbiriyle karşılaştırır. **Hatayı belgenin üstünde gösterir, ne yapman gerektiğini ve kime ne yazacağını söyler.** Gider faturalarını ve banka ekstresini de muhasebeye hazırlar.
 
 *Reads invoices, waybills and customs forms, compares them, marks the mistake on the document itself and tells the user what to do next, with a ready-to-send message. Runs on your own computer.*
