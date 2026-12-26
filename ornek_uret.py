@@ -1,4 +1,4 @@
-"""Uydurma sevkiyat belgeleri üretir: python ornek_uret.py --adet 4 --hedef ornekler
+"""Uydurma sevkiyat belgeleri üretir: python ornek_uret.py
 
 Her sevkiyat için fatura, irsaliye ve gümrük beyannamesi yazar. İki şablon vardır
 (A ve B: etiketler, tarih biçimi ve sütun sırası farklı). Belgelerin bir kısmına bilerek
@@ -108,7 +108,9 @@ def font_yukle() -> None:
     pdfmetrics.registerFont(TTFont("Belge", font))
 
 
-def uret(adet: int, hedef: Path, tohum: int = 11, hata_orani: float = 0.25) -> list[dict]:
+def uret(adet: int, hedef: Path, tohum: int = 11, hata_orani: float = 0.25,
+         hatalar: list[str | None] | None = None) -> list[dict]:
+    """hatalar: her sevkiyata konacak hata elle seçilir (örnek klasörü için)."""
     font_yukle()
     r = random.Random(tohum)
     hedef.mkdir(parents=True, exist_ok=True)
@@ -128,6 +130,7 @@ def uret(adet: int, hedef: Path, tohum: int = 11, hata_orani: float = 0.25) -> l
                  "brut_kg": str(Decimal(r.randint(20000, 2200000)) / 100)}
         gun = date(2026, 12, 1) + timedelta(days=r.randint(0, 20))
         hata = r.choice(["toplam", "vkn", "agirlik"]) if r.random() < hata_orani else None
+        hata = hatalar[i] if hatalar else hata
         for tur, on_ek, gecikme in (("fatura", "FTR", 0), ("irsaliye", "IRS", 1), ("gumruk", "BYN", 2)):
             v = {**ortak, "tur": tur, "belge_no": f"{on_ek}2026{i + 1:09d}",
                  "tarih": (gun + timedelta(days=gecikme)).isoformat()}
@@ -149,8 +152,16 @@ def uret(adet: int, hedef: Path, tohum: int = 11, hata_orani: float = 0.25) -> l
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--adet", type=int, default=4)
     p.add_argument("--hedef", type=Path, default=Path("ornekler"))
     p.add_argument("--tohum", type=int, default=11)
     a = p.parse_args()
-    print(f"{len(uret(a.adet, a.hedef, a.tohum))} belge yazıldı: {a.hedef}")
+    # Her hata türünden bir örnek, programın tanımadığı bir şablon (4.), bir temiz ve bir eksik sevkiyat (6.)
+    uret(6, a.hedef, a.tohum, hatalar=["vkn", "agirlik", "toplam", None, None, None])
+    for ad in ("SVK-5006_irsaliye.pdf", "cevaplar.json"):
+        (a.hedef / ad).unlink()
+    # Düzeltme akışını göstermek için: SVK-5002 beyannamesinin doğru ağırlıklı hâli
+    uret(2, a.hedef / "duzeltilmis", a.tohum, hatalar=[None, None])
+    for yol in (a.hedef / "duzeltilmis").iterdir():
+        if yol.name != "SVK-5002_gumruk.pdf":
+            yol.unlink()
+    print(f"{len(list(a.hedef.glob('*.pdf')))} belge yazıldı: {a.hedef}")

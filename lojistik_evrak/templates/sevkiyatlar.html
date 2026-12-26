@@ -1,0 +1,24 @@
+{% extends "taban.html" %}
+{% import "_parca.html" as p with context %}
+{% block baslik %}Sevkiyatlar{% endblock %}
+{% block icerik %}
+<div class="acilis"><h1>Sevkiyatlar</h1>{{ p.birak() }}</div>
+<div class="sayfa kaydir">
+  <table class="tablo">
+    <tr><th>Sevkiyat</th><th>Belgeler</th><th>Durum</th></tr>
+    {% for s in sevkiyatlar %}
+    <tr>
+      <td>{% if s.no %}<a href="{{ url_for('sevkiyat', no=s.no) }}"><b>{{ s.no }}</b></a>{% else %}Sevkiyatı belli değil{% endif %}</td>
+      <td>{% for b in s.belgeler %}<a href="{{ url_for('belge', kimlik=b.id) }}">{{ BELGE[b.belge.tur] }}</a>{{ ', ' if not loop.last }}{% endfor %}</td>
+      <td>{% if s.acik %}<span class="durum inceleme">{{ (s.sorunlar | map(attribute='mesaj') | list + s.belgeler | selectattr('durum', 'equalto', 'inceleme') | map(attribute='sorunlar') | sum(start=[]) | map(attribute='mesaj') | list) | unique | first }}</span>
+        {% else %}<span class="durum otomatik">Belgeler tutuyor</span>{% if s.karar %}<br><span class="kucuk">Fark kabul edildi: {{ s.karar }}</span>{% endif %}{% endif %}</td>
+    </tr>
+    {% else %}<tr><td colspan="3">Henüz belge yok. PDF'leri yukarıya bırak.</td></tr>{% endfor %}
+  </table>
+</div>
+{% if gecersiz %}
+<details><summary>Geçersiz belgeler ({{ gecersiz | length }})</summary>
+  <ul class="sayfa">{% for b in gecersiz %}<li><a href="{{ url_for('belge', kimlik=b.id) }}">{{ BELGE[b.belge.tur] }} {{ b.belge.belge_no or b.dosya }}</a>, {{ b.sevkiyat_no or '' }}</li>{% endfor %}</ul>
+</details>
+{% endif %}
+{% endblock %}

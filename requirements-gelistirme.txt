@@ -1,0 +1,7 @@
+-r requirements.txt
+pytest
+ruff
+reportlab>=4.2      # örnek PDF üretimi
+numpy>=1.26         # varış süresi modeli
+pandas>=2.2
+scikit-learn>=1.5

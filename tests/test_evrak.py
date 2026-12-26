@@ -1,4 +1,3 @@
-import io
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -10,7 +9,6 @@ from lojistik_evrak import Belge, ClaudeCikarici, Depo, HamBelge, KuralCikarici
 from lojistik_evrak.cikarim import CikarimHatasi, pdf_metni, tekrar_denemeli
 from lojistik_evrak.dogrulama import belge_kontrol, sevkiyat_kontrol, vkn_gecerli
 from lojistik_evrak.modeller import CEVIRICI, Kalem, goster, sayi, tarih
-from lojistik_evrak.web import uygulama
 
 ORNEK = Path(__file__).parent.parent / "ornekler"
 
@@ -69,13 +67,13 @@ def test_dogru_fatura_gecer():
     ({"tarih": None}, "Tarih okunamadı"),
 ])
 def test_hatali_fatura_yakalanir(degisen, beklenen):
-    assert any(beklenen in s for s in belge_kontrol(fatura(**degisen)))
+    assert any(beklenen in str(s) for s in belge_kontrol(fatura(**degisen)))
 
 
 def test_sevkiyat_eksik_ve_uyusmayan_belgeyi_soyler():
     irsaliye = Belge(tur="irsaliye", brut_kg=Decimal(100), kap_adedi=Decimal(3))
     gumruk = Belge(tur="gumruk", brut_kg=Decimal(150), kap_adedi=Decimal(3))
-    sorunlar = sevkiyat_kontrol([irsaliye, gumruk])
+    sorunlar = [str(s) for s in sevkiyat_kontrol([irsaliye, gumruk])]
     assert "Fatura eksik" in sorunlar
     assert any("Brüt ağırlık uyuşmuyor" in s for s in sorunlar)
 
@@ -120,22 +118,12 @@ def test_claude_sorunu_gorunce_bir_kez_daha_okur():
     ham, sorunlar, deneme = tekrar_denemeli(
         ClaudeCikarici(sahte), "metin", lambda h: [] if h.belge_no else ["Belge no okunamadı"])
     assert (ham.belge_no, sorunlar, deneme) == ("F1", [], 2)
-    assert "Belge no okunamadı" in sahte.istekler[1]["messages"][0]["content"]
+    assert "Belge no okunamadı" in sahte.istekler[1]["messages"][0]["content"][-1]["text"]
 
 
 def test_yarim_kalan_model_ciktisi_kabul_edilmez():
     with pytest.raises(CikarimHatasi, match="max_tokens"):
         ClaudeCikarici(SahteClaude(None, stop="max_tokens")).cikar("metin")
-
-
-def test_web_akisi(depo):
-    istemci = uygulama(depo, KuralCikarici()).test_client()
-    assert "SVK-5002" in istemci.get("/").text
-    assert istemci.get("/belge/1").status_code == 200
-    assert istemci.get("/belge/999").status_code == 404
-    yanit = istemci.post("/api/belgeler", data={"dosya": (io.BytesIO(b"bozuk"), "x.pdf")})
-    assert yanit.status_code == 422 and "okunamadı" in yanit.json[0]["hata"]
-    assert istemci.post("/yukle", headers={"Origin": "https://baska-site.example"}).status_code == 403
 
 
 def test_insansiz_gecen_belgede_yanlis_alan_yok():

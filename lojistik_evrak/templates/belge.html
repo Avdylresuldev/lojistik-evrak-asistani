@@ -1,27 +1,48 @@
 {% extends "taban.html" %}
+{% import "_parca.html" as p with context %}
 {% block baslik %}{{ b.belge.belge_no or b.dosya }}{% endblock %}
 {% block icerik %}
-<div class="ust">
-  <div>
-    <h1>{{ TUR[b.belge.tur] }} {{ b.belge.belge_no or '' }}</h1>
-    <p class="alt" style="margin:0">{{ b.dosya }}</p>
-  </div>
-  <span class="etiket {{ b.durum }}">{{ DURUM[b.durum] }}</span>
+<div class="bas">
+  <div><h1 style="font-size:36px;max-width:none">{{ BELGE[b.belge.tur] }} {{ b.belge.belge_no or '' }}</h1>
+    <p class="kucuk">{% if b.sevkiyat_no %}<a href="{{ url_for('sevkiyat', no=b.sevkiyat_no) }}">{{ b.sevkiyat_no }}</a>, {% endif %}{{ b.dosya }}, {{ b.eklenme }}</p></div>
+  <span class="durum {{ b.durum }}">{{ DURUM[b.durum] }}</span>
 </div>
+{% if isler %}<div class="isler" style="margin-bottom:24px">{% for i in isler %}{{ p.is(i, acik=loop.first, konu=false, dugme=false) }}{% endfor %}</div>{% endif %}
 <div class="iki">
-  <iframe src="{{ url_for('pdf', kimlik=b.id) }}" title="Belgenin aslı"></iframe>
-  <form class="kutu" method="post">
-    {% if b.sorunlar %}
-    <div class="uyari"><b>Kontrol edin</b><ul class="sorun">{% for x in b.sorunlar %}<li>{{ x }}</li>{% endfor %}</ul></div>
-    {% endif %}
-    {% for alan in alanlar %}
-    <label>{{ ALAN[alan] }}
-      {% if alan == 'kalemler' %}<textarea name="kalemler">{{ goster(b.belge.kalemler) }}</textarea>
-      {% else %}<input type="text" name="{{ alan }}" value="{{ goster(b.belge[alan]) }}">{% endif %}
-    </label>
+  <div>
+    {% set oran = (b.yerler.values() | list | first).oran if b.yerler else 1.4142 %}
+    {% for n in range(sayfa_sayisi(b.icerik)) %}
+    <div class="yaprak {{ b.belge.tur }}" style="aspect-ratio:{{ 1 / oran }}">
+      <img src="{{ url_for('sayfa', tablo='belge', kimlik=b.id, sayfa=n) }}" alt="Belgenin {{ n + 1 }}. sayfası">
+      {% for alan, y in b.yerler.items() if y.sayfa == n %}
+      <span class="goster" data-alan="{{ alan }}" style="left:{{ 100 * y.x - 0.8 }}%;top:{{ 100 * y.y - 0.6 }}%;width:{{ 100 * y.en + 1.6 }}%;height:{{ 100 * y.boy + 1.2 }}%"></span>
+      {% if alan in isaret %}{{ p.kalem(100 * y.x - 1.0, 100 * y.y - 0.9, 100 * y.en + 2.6, 100 * y.boy + 1.8) }}{% endif %}
+      {% endfor %}
+    </div>
     {% endfor %}
-    <button>Kaydet ve onayla</button>
-    <ul class="gecmis">{% for g in gecmis %}<li>{{ g.zaman }}: {{ g.olay }} ({{ g.ayrinti }})</li>{% endfor %}</ul>
-  </form>
+    <a href="{{ url_for('pdf', tablo='belge', kimlik=b.id) }}">PDF'in aslını aç</a>
+  </div>
+  <div class="sayfa">
+    <form method="post" class="alanlar">
+      <h2>Okunan bilgiler</h2>
+      <p class="kucuk">Bir kutuya tıkla, belgedeki yeri görünsün. Yanlış okunanı düzelt.</p>
+      <label>Belge türü <select name="tur">{% if b.belge.tur == 'bilinmiyor' %}<option value="">Seç</option>{% endif %}{% for t in ('fatura', 'irsaliye', 'gumruk') %}<option value="{{ t }}"{% if t == b.belge.tur %} selected{% endif %}>{{ BELGE[t] }}</option>{% endfor %}</select></label>
+      {% for alan in alanlar if b.belge.tur == 'bilinmiyor' or b.belge[alan] or alan in isaret or alan in ('sevkiyat_no', 'alici', 'kalemler') %}
+      <label{% if alan in isaret %} class="hatali"{% endif %}>{{ ALAN[alan] }}
+        {% if alan == 'kalemler' %}<textarea name="kalemler" data-yer="kalemler">{{ goster(b.belge.kalemler) }}</textarea>
+        {% else %}<input type="text" name="{{ alan }}" data-yer="{{ alan }}" value="{{ goster(b.belge[alan]) }}">{% endif %}</label>
+      {% endfor %}
+      {% if b.durum != 'gecersiz' %}<button>Kaydet ve onayla</button>{% endif %}
+    </form>
+    {% if b.kabul %}<p class="kucuk" style="margin-top:16px">Olduğu gibi kabul edildi: {{ b.kabul }}</p>{% endif %}
+    {% if b.durum == 'inceleme' and b.sorunlar %}
+    <details style="margin-top:20px"><summary>Belge hatalı ama olduğu gibi kabul edeceğim</summary>
+      <form method="post" action="{{ url_for('belge_islem', kimlik=b.id, islem='kabul') }}" style="margin-top:10px">
+        <label>Neden? <input name="neden" required></label><button class="acik" style="margin-top:10px">Kabul et</button></form></details>
+    {% endif %}
+    <form method="post" action="{{ url_for('belge_islem', kimlik=b.id, islem='geri' if b.durum == 'gecersiz' else 'gecersiz') }}" style="margin-top:20px">
+      <button class="acik">{{ 'Yeniden geçerli yap' if b.durum == 'gecersiz' else 'Geçersiz say' }}</button></form>
+    <details style="margin-top:20px"><summary>Geçmiş</summary><ul class="kucuk">{% for g in gecmis %}<li>{{ g.zaman }}, {{ g.kim }}: {{ g.olay }}. {{ g.ayrinti }}</li>{% endfor %}</ul></details>
+  </div>
 </div>
 {% endblock %}

@@ -1,0 +1,26 @@
+{% extends "taban.html" %}
+{% import "_parca.html" as p with context %}
+{% block icerik %}
+<div class="acilis">
+  <div>
+    {% if not toplam and not isler %}
+    <h1>İlk belgelerini bırak</h1>
+    <p>Program okur, karşılaştırır ve yanlış olanı gösterir.</p>
+    {% elif isler %}
+    <h1>Bugün {{ isler | length }} iş var</h1>
+    <p>En önemlisi en üstte. {{ toplam }} belgenin {{ sorunsuz }} tanesi sorunsuz.</p>
+    {% else %}
+    <h1>Yapılacak iş yok</h1>
+    <p>{{ toplam }} belgenin hepsi sorunsuz.</p>
+    {% endif %}
+  </div>
+  {{ p.birak() }}
+</div>
+{% if ornek_ipucu %}<p class="ipucu">Dene: SVK-5002 için <a href="{{ url_for('ornek_duzeltilmis') }}">düzeltilmiş beyannameyi indir</a>, sonra yukarıdaki kutuya bırak. İlk iş kendiliğinden kapanır.</p>{% endif %}
+{% if isler %}
+<div class="isler">{% for i in isler %}{{ p.is(i, acik=loop.first) }}{% endfor %}</div>
+{% elif not toplam %}
+<form action="{{ url_for('ornek') }}" method="post"><button class="acik">Örnek belgelerle dene</button></form>
+{% endif %}
+{% if tamam %}<p class="tamam">Tamam olan sevkiyatlar: {% for no in tamam %}<a href="{{ url_for('sevkiyat', no=no) }}">{{ no }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+{% endblock %}

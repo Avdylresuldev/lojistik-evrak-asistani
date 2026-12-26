@@ -9,7 +9,6 @@
 from __future__ import annotations
 
 import csv
-import io
 import json
 import os
 import re
@@ -24,9 +23,13 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from .cikarim import Cikarici, pdf_metni, tekrar_denemeli
-from .dogrulama import belge_kontrol
-from .modeller import Belge, cevir, sayi, tarih
+from .cikarim import Cikarici
+from .depo import Okunan, oku, sorun_oku, sorun_yaz
+from .dogrulama import Sorun, belge_kontrol
+from .ekstre import Hareket, ekstre_oku
+from .modeller import Belge
+from .vt import Vt
+from .yer import yerleri_bul
 
 HESAPLAR = {
     "102": "Bankalar", "120": "Alıcılar", "190": "Devreden KDV", "191": "İndirilecek KDV", "255": "Demirbaşlar",
@@ -35,7 +38,7 @@ HESAPLAR = {
     "770": "Genel Yönetim Giderleri", "780": "Finansman Giderleri",
 }
 GIDER_HESAPLARI = ("740", "770", "760", "780", "255")
-CARI_YOK = "Cari kart yok, firma tanımlanmalı"
+CARI_YOK = Sorun(kod="cari_yok", mesaj="Bu firmanın cari kartı yok", alanlar=("gonderici",))
 KDV_ORANLARI = (0, 1, 10, 20)
 GUVEN_ESIGI = 0.8
 
@@ -44,7 +47,8 @@ CREATE TABLE IF NOT EXISTS cari (vkn TEXT PRIMARY KEY, ad TEXT, vade_gun INTEGER
 CREATE TABLE IF NOT EXISTS fatura (
   id INTEGER PRIMARY KEY, yon TEXT CHECK (yon IN ('gelen', 'giden')), no TEXT, vkn TEXT, cari TEXT, tarih TEXT,
   vade TEXT, aciklama TEXT, matrah INTEGER, kdv INTEGER, toplam INTEGER, hesap TEXT, guven REAL, neden TEXT,
-  sorunlar TEXT, durum TEXT DEFAULT 'bekliyor', karar TEXT DEFAULT '');
+  sorunlar TEXT, durum TEXT DEFAULT 'bekliyor', karar TEXT DEFAULT '',
+  icerik BLOB, yerler TEXT DEFAULT '{}');
 CREATE TABLE IF NOT EXISTS yevmiye (
   id INTEGER PRIMARY KEY, fis INTEGER, tarih TEXT, hesap TEXT, borc INTEGER, alacak INTEGER, aciklama TEXT,
   fatura_id INTEGER, kullanici TEXT, CHECK (borc >= 0 AND alacak >= 0 AND borc * alacak = 0));
@@ -203,47 +207,57 @@ def eslestir(aciklama: str, tutar: int, acik: list[AcikFatura]) -> Eslesme:
 # --- Defter ---
 
 class Muhasebe:
-    def __init__(self, db: sqlite3.Connection, hesapci: Any = None, sirket: str = "Örnek Lojistik A.Ş."):
-        self.db, self.sirket = db, sirket
-        self.db.row_factory = sqlite3.Row
+    def __init__(self, vt: Vt, hesapci: Any = None, sirket: str = "Örnek Lojistik A.Ş."):
+        self.vt, self.sirket = vt, sirket
         self.db.executescript(SEMA)
         self.hesapci = hesapci or KuralHesapci()
+
+    @property
+    def db(self) -> sqlite3.Connection:
+        return self.vt.db
 
     def cari_ekle(self, vkn: str, ad: str, vade_gun: int = 30) -> None:
         """Cari kartı açar; bu firmanın kart bekleyen faturalarını da günceller."""
         with self.db:
             self.db.execute("INSERT OR REPLACE INTO cari VALUES (?,?,?)", (vkn, ad, vade_gun))
             for f in self.db.execute("SELECT * FROM fatura WHERE vkn = ? AND durum = 'bekliyor'", (vkn,)).fetchall():
-                sorunlar = [x for x in json.loads(f["sorunlar"]) if x != CARI_YOK]
+                sorunlar = [x for x in sorun_oku(f["sorunlar"]) if x.kod != "cari_yok"]
                 self.db.execute("UPDATE fatura SET cari = ?, vade = date(tarih, ?), sorunlar = ? WHERE id = ?",
-                                (ad, f"+{vade_gun} days", json.dumps(sorunlar, ensure_ascii=False), f["id"]))
+                                (ad, f"+{vade_gun} days", sorun_yaz(sorunlar), f["id"]))
 
-    def belgeden_al(self, b: Belge, metin: str = "") -> int:
+    def belgeden_al(self, b: Belge, metin: str = "", icerik: bytes = b"", yerler: dict[str, Any] | None = None) -> int:
         """PDF'den okunmuş gelen faturayı kayda hazırlar."""
         sorunlar = belge_kontrol(b, sevkiyat=False)
         if b.tur != "fatura":
-            sorunlar.append("Belge fatura değil")
-        if b.alici and _kucult(b.alici) != _kucult(self.sirket):
-            sorunlar.append(f"Fatura başka firmaya kesilmiş: {b.alici}")
+            sorunlar.append(Sorun(kod="tur", mesaj="Belge fatura değil"))
+        if b.alici and _ad_orani(self.sirket, b.alici) < 1:
+            sorunlar.append(Sorun(kod="baska_firma", mesaj=f"Fatura başka firmaya kesilmiş: {b.alici}",
+                                  alanlar=("alici",)))
         if para := re.search(r"\b(EUR|USD|GBP)\b|[€$£]", metin):
-            sorunlar.append(f"Dövizli fatura ({para.group()}), kur girilmeli")
-        return self.fatura_al("gelen", b.belge_no or "", b.gonderici_vkn or "", b.gonderici or "", b.tarih,
-                              ", ".join(k.aciklama for k in b.kalemler), kurus(b.ara_toplam), kurus(b.kdv),
-                              kurus(b.genel_toplam), sorunlar)
+            sorunlar.append(Sorun(kod="doviz", mesaj=f"Dövizli fatura ({para.group()}), kur girilmeli",
+                                  alanlar=("genel_toplam",)))
+        kimlik = self.fatura_al("gelen", b.belge_no or "", b.gonderici_vkn or "", b.gonderici or "", b.tarih,
+                                ", ".join(k.aciklama for k in b.kalemler), kurus(b.ara_toplam), kurus(b.kdv),
+                                kurus(b.genel_toplam), sorunlar)
+        with self.db as db:
+            db.execute("UPDATE fatura SET icerik = ?, yerler = ? WHERE id = ?",
+                       (icerik, json.dumps(yerler or {}), kimlik))
+        return kimlik
 
     def fatura_al(self, yon: str, no: str, vkn: str, cari: str, gun: date | None, aciklama: str, matrah: int,
-                  kdv: int, toplam: int, sorunlar: list[str] | None = None) -> int:
+                  kdv: int, toplam: int, sorunlar: list[Sorun] | None = None) -> int:
         s = list(sorunlar or [])
         kart = self.db.execute("SELECT * FROM cari WHERE vkn = ?", (vkn,)).fetchone()
         if kart is None:
             s.append(CARI_YOK)
         if self.db.execute("SELECT 1 FROM fatura WHERE yon = ? AND vkn = ? AND no = ? "
                            "AND durum IN ('bekliyor', 'kayitli')", (yon, vkn, no)).fetchone():
-            s.append("Bu fatura daha önce girilmiş")
-        if matrah + kdv != toplam and not any("genel toplam" in x for x in s):
-            s.append("Matrah + KDV toplamı tutmuyor")
+            s.append(Sorun(kod="mukerrer", mesaj="Bu fatura daha önce girilmiş", alanlar=("belge_no",)))
+        if matrah + kdv != toplam and not any(x.kod == "toplam" for x in s):
+            s.append(Sorun(kod="toplam", mesaj="Matrah + KDV toplamı tutmuyor", alanlar=("genel_toplam",)))
         if matrah and not any(abs(matrah * o - kdv * 100) <= 200 for o in KDV_ORANLARI):
-            s.append(f"KDV oranı alışılmadık: %{round(100 * kdv / matrah, 1):g}".replace(".", ","))
+            oran = f"{round(100 * kdv / matrah, 1):g}".replace(".", ",")
+            s.append(Sorun(kod="kdv_orani", mesaj=f"KDV oranı alışılmadık: %{oran}", alanlar=("kdv",)))
         if yon == "gelen":
             o = self._gecmisle_birlestir(vkn, self.hesapci.oner(aciklama))
         else:
@@ -255,7 +269,7 @@ class Muhasebe:
                 "neden, sorunlar) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (yon, no, vkn, kart["ad"] if kart else cari, gun and gun.isoformat(), vade and vade.isoformat(),
                  aciklama, matrah, kdv, toplam, o.hesap, o.guven, o.neden,
-                 json.dumps(s, ensure_ascii=False))).lastrowid
+                 sorun_yaz(s))).lastrowid
 
     def _gecmisle_birlestir(self, vkn: str, o: Oneri) -> Oneri:
         """Açıklama yetmezse firmanın onaylı kayıtlarına bakar; ikisi çelişirse kararı insana bırakır."""
@@ -275,8 +289,8 @@ class Muhasebe:
         f = self.fatura(fatura_id)
         if f["durum"] != "bekliyor":
             raise MuhasebeHatasi(f"Fatura zaten {f['durum']}")
-        if sorunlar := json.loads(f["sorunlar"]):
-            raise MuhasebeHatasi("Önce sorun giderilmeli: " + "; ".join(sorunlar))
+        if sorunlar := sorun_oku(f["sorunlar"]):
+            raise MuhasebeHatasi("Önce sorun giderilmeli: " + "; ".join(map(str, sorunlar)))
         if hesap not in (GIDER_HESAPLARI if f["yon"] == "gelen" else ("600", "601")):
             raise MuhasebeHatasi(f"Bu fatura için uygun hesap değil: {hesap}")
         if f["yon"] == "gelen":
@@ -314,18 +328,12 @@ class Muhasebe:
 
     # Banka
 
-    def banka_al(self, csv_metni: str) -> tuple[int, int]:
-        """tarih;aciklama;tutar biçimli ekstreyi alır. (yeni, atlanan) döndürür."""
-        satirlar = []
-        for r in csv.DictReader(io.StringIO(csv_metni), delimiter=";"):
-            gun, tutar = tarih(r.get("tarih") or ""), sayi(r.get("tutar") or "")
-            if gun is None or not tutar:
-                raise MuhasebeHatasi(f"Ekstre satırı okunamadı: {r}")
-            satirlar.append((gun.isoformat(), r.get("aciklama") or "", kurus(tutar)))
+    def banka_al(self, hareketler: list[Hareket]) -> tuple[int, int]:
+        """(yeni, atlanan) döndürür; aynı ekstre iki kez yüklenirse hareketler çoğalmaz."""
         with self.db:
             yeni = sum(self.db.execute("INSERT OR IGNORE INTO banka (tarih, aciklama, tutar) VALUES (?,?,?)",
-                                       s).rowcount for s in satirlar)
-        return yeni, len(satirlar) - yeni
+                                       (h.tarih.isoformat(), h.aciklama, kurus(h.tutar))).rowcount for h in hareketler)
+        return yeni, len(hareketler) - yeni
 
     def banka_eslestir(self) -> None:
         """Kesin eşleşmeyi kaydeder, kalanını öneri olarak bırakır."""
@@ -394,7 +402,8 @@ class Muhasebe:
 
     def bekleyen(self, tablo: Literal["fatura", "banka"]) -> list[dict[str, Any]]:
         satirlar = map(dict, self.db.execute(f"SELECT * FROM {tablo} WHERE durum = 'bekliyor' ORDER BY id"))
-        return [s | {k: json.loads(s[k]) for k in ("sorunlar", "oneri") if k in s} for s in satirlar]
+        coz = {"sorunlar": sorun_oku, "oneri": json.loads, "yerler": json.loads}
+        return [s | {k: f(s[k]) for k, f in coz.items() if k in s} for s in satirlar]
 
     def fisler(self, adet: int = 20) -> list[list[sqlite3.Row]]:
         """Son fişler, her biri kendi satırlarıyla."""
@@ -442,27 +451,25 @@ class Muhasebe:
         return fis
 
 
-def pdf_al(m: Muhasebe, icerik: bytes, cikarici: Cikarici) -> int:
-    """Gider faturasını sevkiyat evrakıyla aynı okuyucudan geçirir."""
-    metin = pdf_metni(icerik)
-    ham, _, _ = tekrar_denemeli(cikarici, metin, lambda h: belge_kontrol(cevir(h), sevkiyat=False))
-    return m.belgeden_al(cevir(ham), metin)
+def gider_ekle(m: Muhasebe, icerik: bytes, o: Okunan) -> int:
+    return m.belgeden_al(o.belge, o.metin, icerik, yerleri_bul(icerik, o.ham))
 
 
-def ornek_yukle(m: Muhasebe, cikarici: Cikarici, klasor: Path = Path("ornekler/muhasebe")) -> None:
+def ornek_yukle(m: Muhasebe, cikarici: Cikarici, klasor: Path) -> None:
     """Demo ve testler için: cari kartlar, geçmiş kayıtlar, bekleyen faturalar ve banka ekstresi."""
-    def oku(ad: str) -> list[dict[str, str]]:
+    def satirlar(ad: str) -> list[dict[str, str]]:
         with (klasor / ad).open(encoding="utf-8") as f:
             return list(csv.DictReader(f, delimiter=";"))
 
-    for r in oku("cariler.csv"):
+    for r in satirlar("cariler.csv"):
         m.cari_ekle(r["vkn"], r["ad"], int(r["vade_gun"]))
-    for r in oku("onceki.csv"):
+    for r in satirlar("onceki.csv"):
         matrah, kdv = int(r["matrah"]) * 100, int(r["kdv"]) * 100
         kimlik = m.fatura_al(r["yon"], r["no"], r["vkn"], "", date.fromisoformat(r["tarih"]), r["aciklama"], matrah,
                              kdv, matrah + kdv)
         m.kaydet(kimlik, r["hesap"], "örnek veri")
     for yol in sorted(klasor.glob("*.pdf")):
-        pdf_al(m, yol.read_bytes(), cikarici)
-    m.banka_al((klasor / "banka.csv").read_text(encoding="utf-8"))
+        icerik = yol.read_bytes()
+        gider_ekle(m, icerik, oku(icerik, cikarici))
+    m.banka_al(ekstre_oku("banka.csv", (klasor / "banka.csv").read_bytes()))
     m.banka_eslestir()

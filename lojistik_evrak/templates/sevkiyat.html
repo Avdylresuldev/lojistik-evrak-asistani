@@ -1,0 +1,28 @@
+{% extends "taban.html" %}
+{% import "_parca.html" as p with context %}
+{% block baslik %}{{ s.no }}{% endblock %}
+{% block icerik %}
+<div class="acilis">
+  <div><h1>{{ s.no }}</h1>
+    <p>{% if not s.acik %}Belgeler birbirini tutuyor.{% elif farkli %}Kırmızı satırlar belgelerde farklı.{% else %}{{ isler | length }} iş var.{% endif %}</p></div>
+  {{ p.birak() }}
+</div>
+<div class="sayfa kaydir">
+  <table class="karsi">
+    <thead><tr><th></th>{% for t, b in sutunlar.items() %}<th class="{{ t if b else 'yok' }}">{{ BELGE[t] }}
+      <small>{% if b %}<a href="{{ url_for('belge', kimlik=b.id) }}">Belgeyi aç</a>{% else %}Henüz gelmedi{% endif %}</small></th>{% endfor %}</tr></thead>
+    {% for ad, degerler, alan in satirlar %}
+    <tr{% if alan in farkli %} class="farkli"{% endif %}><th scope="row">{{ ad }}</th>
+      {% for t, d in degerler.items() %}<td class="{{ t if d is not none else 'yok' }}"><b>{{ d or '' }}</b>{% if d == '' %}<span class="kucuk">Belgede yok</span>{% endif %}</td>{% endfor %}</tr>
+    {% endfor %}
+  </table>
+</div>
+{% if isler %}<div class="isler">{% for i in isler %}{{ p.is(i, acik=loop.first, konu=false, dugme=i.git[0] != 'sevkiyat') }}{% endfor %}</div>{% endif %}
+{% if s.sorunlar and not s.karar %}
+<details class="sayfa" style="margin-top:20px"><summary>Farkı bilerek kabul etmek istiyorum</summary>
+  <form method="post" action="{{ url_for('sevkiyat_kabul', no=s.no) }}" style="margin-top:14px;max-width:520px">
+    <label>Neden sorun değil? <input name="neden" required placeholder="Örnek: Palet ağırlığı beyannamede ayrıca yazıyor"></label>
+    <button class="acik" style="margin-top:12px">Kabul et ve kapat</button></form></details>
+{% endif %}
+{% if s.karar %}<p class="kucuk">Fark kabul edildi: {{ s.karar }}</p>{% endif %}
+{% endblock %}

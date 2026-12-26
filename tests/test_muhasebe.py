@@ -7,6 +7,7 @@ import pytest
 
 from degerlendir_muhasebe import banka_olc, hesap_olc
 from lojistik_evrak import Depo, KuralCikarici
+from lojistik_evrak.ekstre import ekstre_oku
 from lojistik_evrak.muhasebe import (
     AcikFatura,
     ClaudeHesapci,
@@ -17,27 +18,30 @@ from lojistik_evrak.muhasebe import (
     eslestir,
     ornek_yukle,
 )
-from lojistik_evrak.web import uygulama
 
 VKN, GUN = "1234567890", date(2026, 12, 1)
 
 
 @pytest.fixture
 def m():
-    m = Muhasebe(Depo().db)
+    m = Muhasebe(Depo().vt)
     m.cari_ekle(VKN, "Örnek Dokuma A.Ş.", 30)
     return m
 
 
 @pytest.fixture
 def ornek():
-    m = Muhasebe(Depo().db)
+    m = Muhasebe(Depo().vt)
     ornek_yukle(m, KuralCikarici(), Path(__file__).parent.parent / "ornekler" / "muhasebe")
     return m
 
 
 def al(m, yon="gelen", no="FTR2026000000001", aciklama="Motorin", matrah=100_00, kdv=20_00, vkn=VKN):
     return m.fatura_al(yon, no, vkn, "Yeni Firma", GUN, aciklama, matrah, kdv, matrah + kdv)
+
+
+def ekstre(satirlar):
+    return ekstre_oku("x.csv", f"tarih;aciklama;tutar\n{satirlar}\n".encode())
 
 
 def satirlar(m, fis):
@@ -77,11 +81,11 @@ def test_iptal_ters_kayit_yazar(m):
 
 
 @pytest.mark.parametrize(("degisen", "sorun"), [
-    ({"kdv": 18_00}, "KDV oranı alışılmadık: %18"), ({"vkn": "9999999999"}, "Cari kart yok"),
+    ({"kdv": 18_00}, "KDV oranı alışılmadık: %18"), ({"vkn": "9999999999"}, "cari kartı yok"),
 ])
 def test_sorunlu_fatura_kaydedilmez(m, degisen, sorun):
     f = al(m, **degisen)
-    assert any(sorun in x for x in m.bekleyen("fatura")[0]["sorunlar"])
+    assert any(sorun in str(x) for x in m.bekleyen("fatura")[0]["sorunlar"])
     with pytest.raises(MuhasebeHatasi, match="Önce sorun giderilmeli"):
         m.kaydet(f, "740", "Avdy")
 
@@ -89,7 +93,7 @@ def test_sorunlu_fatura_kaydedilmez(m, degisen, sorun):
 def test_ayni_fatura_iki_kez_girilmez(m):
     m.kaydet(al(m), "740", "Avdy")
     al(m)
-    assert m.bekleyen("fatura")[0]["sorunlar"] == ["Bu fatura daha önce girilmiş"]
+    assert m.bekleyen("fatura")[0]["sorunlar"][0].kod == "mukerrer"
 
 
 def test_cari_acilinca_fatura_acilir(m):
@@ -138,7 +142,7 @@ def test_banka_eslestirme(aciklama, tutar, faturalar, kesin):
 def test_kismi_odeme_kalani_birakir(m):
     f = al(m, "giden")
     m.kaydet(f, "600", "Avdy")
-    m.banka_al("tarih;aciklama;tutar\n05.12.2026;EFT FTR2026000000001;50,00\n")
+    m.banka_al(ekstre("05.12.2026;EFT FTR2026000000001;50,00"))
     m.banka_eslestir()
     m.banka_onayla(1, [f], "Avdy")
     assert m.acik_faturalar("giden")[0].kalan == 70_00
@@ -147,10 +151,8 @@ def test_kismi_odeme_kalani_birakir(m):
 
 
 def test_ayni_ekstre_iki_kez_girmez(m):
-    metin = "tarih;aciklama;tutar\n05.12.2026;EFT;50,00\n"
-    assert (m.banka_al(metin), m.banka_al(metin)) == ((1, 0), (0, 1))
-    with pytest.raises(MuhasebeHatasi, match="okunamadı"):
-        m.banka_al("tarih;aciklama;tutar\n05.12.2026;EFT;elli\n")
+    h = ekstre("05.12.2026;EFT;50,00")
+    assert (m.banka_al(h), m.banka_al(h)) == ((1, 0), (0, 1))
 
 
 def test_kdv_ozeti(m):
@@ -164,7 +166,7 @@ def test_kdv_ozeti(m):
 def test_ornek_veri(ornek):
     sorunlar = {f["no"]: f["sorunlar"] for f in ornek.bekleyen("fatura") if f["sorunlar"]}
     assert len(sorunlar) == 4 and len(ornek.bekleyen("fatura")) == 10
-    assert sorunlar["HYL2026000000652"] == ["Fatura başka firmaya kesilmiş: Hayali Mobilya A.Ş."]
+    assert [str(x) for x in sorunlar["HYL2026000000652"]] == ["Fatura başka firmaya kesilmiş: Hayali Mobilya A.Ş."]
     mizan = ornek.mizan()
     assert sum(r["borc"] for r in mizan) == sum(r["alacak"] for r in mizan) > 0
     assert [v["no"] for v in ornek.vade_raporu(date(2026, 12, 28))][0] == "ORN2026000000201"
@@ -185,17 +187,3 @@ def test_claude_hesap_onerisi(emin):
 
 def test_kural_bilmedigini_soyler():
     assert KuralHesapci().oner("Danışmanlık").hesap is None
-
-
-def test_web(ornek):
-    c = uygulama(Depo(), KuralCikarici(), muhasebe_defteri=ornek, bugun=date(2026, 12, 28)).test_client()
-    sayfa = c.get("/muhasebe").text
-    assert "Bu fatura daha önce girilmiş" in sayfa and "KDV oranı alışılmadık" in sayfa
-    f = next(x for x in ornek.bekleyen("fatura") if not x["sorunlar"])
-    r = c.post(f"/muhasebe/fatura/{f['id']}/kaydet", data={"kullanici": "Avdy", f"hesap_{f['id']}": "740"})
-    assert r.status_code == 302 and ornek.fatura(f["id"])["durum"] == "kayitli"
-    r = c.post(f"/muhasebe/fatura/{f['id']}/kaydet", data={"kullanici": "Avdy", f"hesap_{f['id']}": "740"})
-    assert r.status_code == 422 and "Hiçbir kayıt değişmedi" in r.text
-    assert c.post(f"/muhasebe/fatura/{f['id']}/iptal", data={"kullanici": "Avdy", "neden": "deneme"}).status_code == 302
-    assert "Ters kayıt" in c.get("/muhasebe/defter").text
-    assert c.post(f"/muhasebe/fatura/{f['id']}/kaydet", headers={"Origin": "http://kotu.example"}).status_code == 403

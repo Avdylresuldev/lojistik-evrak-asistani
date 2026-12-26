@@ -1,6 +1,3 @@
 {% extends "taban.html" %}
-{% block icerik %}
-<h1>{{ baslik or 'Bazı dosyalar okunamadı' }}</h1>
-<ul class="sorun">{% for h in hatalar %}<li>{{ h.dosya }}{{ ': ' if h.dosya }}{{ h.hata }}</li>{% endfor %}</ul>
-<p>{{ 'Hiçbir kayıt değişmedi.' if baslik else 'Diğer dosyalar kaydedildi.' }} <a href="{{ url_for(geri or 'liste') }}">Geri dön</a></p>
-{% endblock %}
+{% block baslik %}Sorun{% endblock %}
+{% block icerik %}<h1>{{ metin }}</h1><p style="margin-top:20px"><a class="dugme" href="/">Ana sayfaya dön</a></p>{% endblock %}

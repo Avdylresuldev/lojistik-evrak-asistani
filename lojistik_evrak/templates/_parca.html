@@ -1,0 +1,49 @@
+{% macro kalem(x, y, en, boy) %}<svg class="kalem" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" style="left:{{ x }}%;top:{{ y }}%;width:{{ en }}%;height:{{ boy }}%"><path d="M14 20C36 1 82 0 95 32c9 36-24 65-56 66C9 98-6 66 5 36 14 13 47 3 80 11"/></svg>{% endmacro %}
+
+{# Belgenin yalnızca hatalı satırını gösterir. Bütün ölçüler sayfanın oranı olduğu için her genişlikte doğru durur. #}
+{% macro nusha(k) %}
+<a class="nusha {{ k.tur }}" href="{{ url_for('belge', kimlik=k.id) if k.tablo == 'belge' else url_for('pdf', tablo='fatura', kimlik=k.id) }}">
+  <span class="ust"><b>{{ BELGE[k.tur] }}</b><span>{{ k.deger }}</span></span>
+  {% if k.yer %}
+  {% set y = k.yer %}{% set rw = [0.52, y.en + 0.12] | max %}{% set rh = [0.068, y.boy + 0.03] | max %}
+  {% set x0 = [0, [1 - rw, y.x - 0.17] | min] | max %}{% set y0 = y.y + y.boy / 2 - rh / 2 %}
+  <span class="pencere" style="display:block;aspect-ratio:{{ rw / (rh * y.oran) }}">
+    <img src="{{ url_for('sayfa', tablo=k.tablo, kimlik=k.id, sayfa=y.sayfa) }}" alt="{{ k.ad }}: {{ k.deger }}" style="width:{{ 100 / rw }}%;left:{{ -100 * x0 / rw }}%;top:{{ -100 * y0 / rh }}%">
+    {{ kalem(100 * (y.x - x0 - 0.01) / rw, 100 * (y.y - y0 - 0.009) / rh, 100 * (y.en + 0.026) / rw, 100 * (y.boy + 0.018) / rh) }}
+  </span>
+  {% endif %}
+</a>
+{% endmacro %}
+
+{% macro mesaj(m) %}
+<details class="mesaj"><summary>Hazır mesajı gör, alıcı: {{ m.kime }}</summary>
+  <pre>{{ m.metin }}</pre>
+  <div class="dugmeler"><button type="button" data-kopyala>Mesajı kopyala</button><a class="dugme acik" href="{{ m.mailto }}">E-postada aç</a></div>
+</details>
+{% endmacro %}
+
+{% macro is(i, acik=false, konu=true, dugme=true) %}
+<details class="is"{% if acik %} open{% endif %}>
+  <summary{% if not konu %} class="konusuz"{% endif %}>{% if konu %}<span class="konu">{{ i.konu }}</span>{% endif %}<span class="baslik">{{ i.baslik }}</span><span class="yap">{{ i.yap }}</span></summary>
+  <div class="ic{{ ' tek' if not i.kanitlar }}">
+    <p class="neden">{{ i.neden }}</p>
+    {% if i.kanitlar %}<div class="nushalar">{% for k in i.kanitlar %}{{ nusha(k) }}{% endfor %}</div>{% endif %}
+    <div>
+      <h3>Ne yapmalı?</h3>
+      <ol class="adimlar">{% for a in i.adimlar %}<li>{{ a }}</li>{% endfor %}</ol>
+      {% if dugme and i.git %}<div class="dugmeler"><a class="dugme" href="{{ url_for(i.git[0], **i.git[1]) }}">{{ i.buton }}</a></div>{% endif %}
+    </div>
+    {% if i.mesaj %}{{ mesaj(i.mesaj) }}{% endif %}
+  </div>
+</details>
+{% endmacro %}
+
+{% macro birak() %}
+<form class="yukle" action="{{ url_for('form_yukle') }}" method="post" enctype="multipart/form-data">
+  <label class="birak"><b>PDF'leri buraya bırak</b><span>ya da tıkla, bilgisayarından seç. Fatura, irsaliye, gümrük beyannamesi ve banka ekstresi olur.</span>
+    <input type="file" name="dosya" accept="application/pdf,.csv,.xlsx" multiple required>
+    <button class="js-yok">Yükle</button></label>
+</form>
+{% endmacro %}
+
+{% macro toplam(satirlar, alan) %}{{ tl(satirlar | sum(alan)) }}{% endmacro %}

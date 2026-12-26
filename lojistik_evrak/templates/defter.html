@@ -1,23 +1,17 @@
 {% extends "taban.html" %}
-{% block baslik %}Yevmiye fişleri{% endblock %}
+{% block baslik %}Fişler{% endblock %}
 {% block icerik %}
-<h1>Yevmiye fişleri</h1>
-<p class="alt">En yeni üstte. Kayıt silinmez; yanlış kayıt ters fişle düzeltilir. <a href="{{ url_for('muhasebe') }}">Muhasebeye dön</a></p>
+<div class="bas"><h1>Fişler</h1><a class="dugme acik" href="{{ url_for('fis_excel') }}">Excel indir</a></div>
+<p style="margin-bottom:24px">En yeni üstte. Fiş silinmez; yanlış fiş, ters fişle düzeltilir.</p>
 {% for fis, iptal_olur in fisler %}
-<section>
+<section class="sayfa">
   <div class="bas"><h2>Fiş {{ fis[0].fis }}</h2><span class="kucuk">{{ fis[0].aciklama }}, {{ fis[0].tarih }}, yapan: {{ fis[0].kullanici }}</span></div>
-  <table>
-    <tr class="kucuk"><td>Hesap</td><td class="sayi">Borç</td><td class="sayi">Alacak</td></tr>
+  <table class="tablo">
+    <tr><th>Hesap</th><th class="sayi">Borç</th><th class="sayi">Alacak</th></tr>
     {% for s in fis %}<tr><td>{{ s.hesap }} {{ HESAP[s.hesap] }}</td><td class="sayi">{{ tl(s.borc) if s.borc }}</td><td class="sayi">{{ tl(s.alacak) if s.alacak }}</td></tr>{% endfor %}
   </table>
-  {% if iptal_olur %}
-  <details><summary>Ters kayıtla iptal et</summary>
-    <form method="post" action="{{ url_for('fatura_iptal', kimlik=fis[0].fatura_id) }}">
-      <input type="text" name="neden" required placeholder="İptal nedeni" aria-label="İptal nedeni">
-      <input type="text" name="kullanici" required placeholder="Adın" aria-label="İşlemi yapan">
-      <button class="ikincil">Ters kayıt yaz</button>
-    </form></details>
-  {% endif %}
+  {% if iptal_olur %}<details style="margin-top:12px"><summary>Bu fişi iptal et</summary>
+    <form method="post" action="{{ url_for('fatura_islem', kimlik=fis[0].fatura_id, islem='iptal') }}" style="margin-top:10px;max-width:420px"><label>Neden? <input name="neden" required></label><button class="acik" style="margin-top:10px">Ters fiş yaz</button></form></details>{% endif %}
 </section>
 {% else %}<p>Henüz fiş yok.</p>{% endfor %}
 {% endblock %}

@@ -1,99 +1,132 @@
-# Lojistik Evrak Asistanı
+# Evrak Asistanı
 
-Bir lojistik firmasında evrak ve ön muhasebe işini hafifletir. Fatura, irsaliye ve gümrük belgelerini PDF'den okur, içindeki matematiği kontrol eder ve aynı sevkiyatın belgelerini birbiriyle karşılaştırır. Şüpheli belge insana gider, temiz belge kendiliğinden geçer. Gider faturaları için hesap önerir, banka ekstresini faturalarla eşleştirir, vade ve KDV özetini çıkarır.
+Lojistik firmasına gelen fatura, irsaliye ve gümrük beyannamesini okur, birbiriyle karşılaştırır. **Hatayı belgenin üstünde gösterir, ne yapman gerektiğini ve kime ne yazacağını söyler.** Gider faturalarını ve banka ekstresini de muhasebeye hazırlar.
 
-*Reads invoices, waybills and customs forms from PDF, validates the numbers, cross-checks documents of the same shipment, and sends only doubtful ones to a person. Also covers pre-accounting: account suggestions, bank matching, due dates and VAT summary.*
+*Reads invoices, waybills and customs forms, compares them, marks the mistake on the document itself and tells the user what to do next, with a ready-to-send message. Runs on your own computer.*
 
-![Sevkiyat listesi](docs/liste.png)
+![Ana sayfa](docs/bugun.png)
 
-## Çalıştır
+## Hemen dene
+
+**Windows, hiçbir şey kurmadan:**
+
+1. [EvrakAsistani.exe dosyasını indir](https://github.com/Avdylresuldev/lojistik-evrak-asistani/releases/latest/download/EvrakAsistani.exe).
+2. Çift tıkla. Windows uyarı verirse **Ek bilgi**, sonra **Yine de çalıştır** de. Uyarı, dosyanın ücretli bir imzası olmadığı için çıkar.
+3. Siyah pencerede **1** yazıp Enter'a bas. Tarayıcı kendiliğinden açılır.
+
+**Mac ve Linux** (Python 3.11 ya da yenisi gerekir):
 
 ```bash
-pip install -r requirements.txt
-python -m lojistik_evrak --demo      # http://127.0.0.1:5001
+git clone https://github.com/Avdylresuldev/lojistik-evrak-asistani
+cd lojistik-evrak-asistani
+./baslat.sh --demo
 ```
 
-Demo için API anahtarı gerekmez, 12 örnek PDF depoda hazır. `ANTHROPIC_API_KEY` tanımlıysa okuma işini Claude yapar.
+Windows'ta kaynak koddan çalıştırmak istersen `baslat.bat` dosyasına çift tıkla.
+
+## İki dakikalık örnek
+
+1. Ana sayfada en üstteki işe bak: **Ağırlık belgelerde 50 kg farklı.** İrsaliye 21.711,94, gümrük beyannamesi 21.761,94 diyor. İkisi de kırmızı kalemle işaretli.
+2. **Hazır mesajı gör** yazısına tıkla. Göndericiye ya da gümrük müşavirine gidecek mesaj yazılmış.
+3. Sarı şeritteki bağlantıdan düzeltilmiş beyannameyi indir ve sağ üstteki kutuya bırak. İş listeden kendiliğinden düşer.
+4. **SVK-5001** işini aç, **Belgeyi aç** de. Faturadaki yanlış vergi numarası işaretli, doğru son hanenin kaç olması gerektiği yazıyor.
+5. **Muhasebe** sayfasına geç. Aynı fatura ikinci kez gelmiş, program durdurmuş.
+
+| Üç belge yan yana | Hata belgenin üstünde |
+| --- | --- |
+| ![Sevkiyat](docs/sevkiyat.png) | ![Belge](docs/belge.png) |
+
+## Kendi firmanda kullan
+
+1. Programı aç, **2** yaz. Firma adını, kullanıcı adını ve parolanı gir.
+2. **Yönetim** sayfasından Claude API anahtarını gir. Anahtarsız program yalnızca örnek belgelerin düzenini okur; başka düzendeki belgede kutuları elle doldurman gerekir.
+3. PDF'leri ve banka ekstresini (Excel ya da CSV) ana sayfadaki kutuya bırak. Hangi belgenin nereye ait olduğunu program ayırır.
+4. Ekip arkadaşlarına **Yönetim** sayfasından hesap aç.
+
+Belgeler ve kayıtlar senin bilgisayarında durur. Claude anahtarı girersen belgelerin içeriği okunmak üzere Anthropic'e gönderilir.
+
+**Ofisteki herkes için** bir sunucuya Docker ile kurulur:
+
+```bash
+docker compose up -d
+docker compose logs      # ilk kurulum adresi ve kodu burada yazar
+```
+
+Program yalnızca o makineden açılır. Ağa açarken önüne https sağlayan nginx ya da Caddy koy, ayarları `.env.example` dosyasında. Parolanı unutursan: `python -m lojistik_evrak parola KULLANICI`.
+
+## Neleri yakalar
+
+| Hata | Söylediği |
+| --- | --- |
+| Ağırlık, kap ya da miktar belgelerde farklı | Hangi belgede ne yazdığı, doğrusunu nereden bulacağın, hazır mesaj |
+| Vergi numarası geçersiz | Doğru son hane, göndericiye hazır mesaj |
+| Toplamlar tutmuyor | Olması gereken tutar |
+| Belge eksik ya da iki tane | Kimden isteyeceğin, hangisini seçeceğin |
+| Fatura ikinci kez gelmiş, bize kesilmemiş, KDV oranı yanlış | Kaydı durdurur, nedenini yazar |
+| Müşteri ödemedi | Kaç gün geciktiği, hatırlatma mesajı |
+| Belge okunamadı | Tahmin etmez, sana sorar |
 
 ## Nasıl çalışır
 
 ```mermaid
 flowchart LR
-  A[PDF] --> B[Metin] --> C[Alanları çıkar]
-  C --> D{Kontroller}
-  D -- temiz --> E[Otomatik geçer]
-  D -- sorunlu --> F[Model bulguyla<br>yeniden okur]
-  F --> D
-  D -- hâlâ sorunlu --> G[İnsan düzeltir<br>ve onaylar]
+  A[PDF] --> B[Claude ya da kurallar<br>alanları okur]
+  B --> C{Kod kontrol eder}
+  C -- temiz --> D[Kendiliğinden geçer]
+  C -- sorunlu --> E[Claude bir kez<br>daha okur]
+  E --> C
+  C -- hâlâ sorunlu --> F[İşaretlenir, ne<br>yapılacağı söylenir]
+  F --> G[İnsan karar verir]
 ```
 
 | Dosya | Görevi |
 | --- | --- |
-| `cikarim.py` | PDF metni; kural tabanlı ve Claude çıkarıcı |
-| `modeller.py` | Türkçe sayı ve tarih çevirme, veri modeli |
+| `cikarim.py` | PDF'ten alanları okur: kurallar ya da Claude |
 | `dogrulama.py` | Vergi no sağlaması, toplamlar, belgeler arası karşılaştırma |
-| `depo.py` | Kayıt, düzeltme, geçmiş |
-| `tahmin.py` | Varış süresi tahmini |
-| `muhasebe.py` | Fatura kaydı, banka eşleştirme, vade, KDV özeti, mizan |
-| `web.py` | Arayüz ve JSON API |
+| `yer.py` | Değerin PDF'teki yerini bulur, sayfayı resme çevirir |
+| `rehber.py` | Her hatayı yapılacak işe ve hazır mesaja çevirir |
+| `muhasebe.py`, `ekstre.py` | Fiş, banka eşleştirme, vade, KDV |
+| `depo.py`, `vt.py` | Kayıtlar, düzeltmeler, geçmiş |
+| `hesap.py`, `calistir.py` | Kurulum, giriş, başlatma |
 
-## Muhasebe bölümü
+**Kararlar ve nedenleri**
 
-![Muhasebe ekranı](docs/muhasebe.png)
-
-| Muhasebe elemanının işi | Programın yaptığı |
-| --- | --- |
-| Gelen faturayı kontrol etmek | Mükerrer kayıt, KDV oranı, toplam, vergi no ve faturanın kime kesildiği kontrol edilir |
-| Hesap kodunu seçmek | Açıklamaya ve firmanın geçmişine bakıp önerir, emin değilse seçimi boş bırakır |
-| Yevmiye fişi yazmak | Kişi onaylayınca borcu ve alacağı eşit fiş oluşur |
-| Banka ekstresini işlemek | Kesin eşleşeni kaydeder, kısmi ya da belirsiz ödemeyi nedeniyle birlikte insana bırakır |
-| Vade takibi | Geciken alacak ve borçları gün sayısıyla sıralar |
-| Ay sonu KDV'si | 391 ve 191 hesaplarından ödenecek ya da devreden tutarı çıkarır |
-
-Fiş değiştirilemez ve silinemez; bunu veritabanı kuralı engeller. Yanlış kayıt ters fişle düzeltilir. Tutarlar kuruş olarak tam sayı tutulur.
-
-## Tasarım kararları
-
-- **Model sadece okur, hesap yapmaz.** Alanlar belgede yazdığı gibi metin olarak alınır. `1.240,00` değerinin 1240 mı 1,24 mü olduğuna kod karar verir.
-- **Doğru görünmek yetmez.** Vergi numarasının son hanesi, kalem tutarları ve toplamlar yeniden hesaplanır.
-- **Yeniden okutmada hile yolu kapalı.** Modele bulunan tutarsızlık gösterilir, ama "belgenin kendisi hatalıysa değiştirme" denir. Amaç belgeyi düzeltmek değil, doğru okumak.
-- **Aynı dosya iki kez girmez.** Belge içeriğinin özeti (SHA-256) anahtar olarak kullanılır.
+- **Model sadece okur, hesap yapmaz.** Sayılar belgede yazdığı gibi alınır, çevirmeyi ve toplamayı kod yapar.
+- **Yol gösteren metni model yazmaz.** Aynı hatada herkes aynı adımları görür, uydurma tavsiye çıkmaz.
+- **Belgenin içindeki yazı emir sayılmaz.** Onayı model değil, kontroller ve insan verir.
+- **Kayıt silinmez.** Yanlış fiş ters fişle düzeltilir, bunu veritabanı kuralı zorunlu kılar.
+- **İlk hesabı ancak kurulum kodunu bilen açar.** Kod, programın açıldığı pencerede yazar.
 
 ## Ölçüm
 
-`python degerlendir.py` 60 yapay sevkiyat, yani 180 belge üretip ölçer:
+`python degerlendir.py` 180 yapay belge, `python degerlendir_muhasebe.py` 752 yapay banka hareketi üretip ölçer.
 
 | | Sonuç |
 | --- | --- |
-| Tanıdığı şablonda doğru okunan alan | %100 |
-| Tanımadığı şablonda doğru okunan alan | %0 |
+| Tanıdığı düzende doğru okunan alan | %100 |
+| Tanımadığı düzende doğru okunan alan (Claude'suz) | %0, hepsi insana sorulur |
 | Bilerek bozulan sevkiyatı yakalama | 13/13, boş alarm 0/32 |
 | İnsana sorulmadan geçen belge | 126/180, bunlarda yanlış okunan 0 |
+| Otomatik eşleşen banka hareketi | 463/752, bunlarda yanlış 0 |
 
-İkinci satır projenin neden dil modeline ihtiyaç duyduğunu gösterir: kurallar yeni bir şablonda hiç işe yaramaz. İyi tarafı, yanlış okumak yerine hepsini insana gönderir.
+Bankada ilk ölçümde 448 eşleşmenin 11'i yanlıştı: avans ödemesi aynı tutardaki faturaya yazılıyordu. Artık açıklamada avans, iade ya da teminat geçiyorsa karar insana kalıyor.
 
-`python degerlendir_muhasebe.py` muhasebe önerilerini ölçer:
-
-| | İlk ölçüm | Düzeltmeden sonra |
-| --- | --- | --- |
-| Hesap önerisi, "emin" denip yanlış olan | 38 açıklamalık listede 1/21, yeni 28 açıklamada 2/9 | 0/20 ve 0/7 |
-| Banka, otomatik eşleşip yanlış olan | 11/448 | 0/463 (yeni üretilmiş ekstrelerde) |
-| Banka, insana kalan hareket | 295/743 | 289/752, bunların 253 tanesinde öneri doğru |
-
-Bankadaki 11 hata, avans ödemesinin aynı tutardaki faturaya yazılmasıydı. Artık açıklamada avans, iade ya da teminat geçiyorsa ve firma adı tam uymuyorsa karar insana kalıyor. Hesap önerisinin zayıf yanı kelime listesi: yeni 28 açıklamanın yalnızca 12 tanesinde doğru hesabı buldu, kalanında çoğunlukla "bilmiyorum" dedi. Claude'un işe yarayacağı yer burası, `--claude` ile ölçülür. İki açıklama listesi de düzeltmede kullanıldı, bu yüzden 0 sonucu yeni faturalar için garanti değildir.
-
-Varış süresi modeli (`python -m lojistik_evrak.tahmin`) simülasyon verisinde hatayı 2,16 saatten 1,71 saate indiriyor. "En geç" tahmini ise seferlerin %90'ını kapsamalıyken %86'sını kapsıyor; kullanmadan önce ayarlanmalı.
+Her değişiklikte GitHub programı temiz bir Windows, Mac, Linux ve Docker ortamına kurar, belge bırakır ve hatayı bulup bulmadığına bakar (`tests/kurulum_dene.py`).
 
 ## Sınırlar
 
-- Bütün belgeler ve firmalar uydurma. Gümrük belgesi gerçek beyannameden çok daha basit.
-- Claude ile okuma yolu sahte istemciyle test edildi; gerçek belgelerde başarısı ölçülmedi. `python degerlendir.py --claude` ile ölçülebilir.
-- Taranmış (görüntü) PDF okunmaz, önce OCR gerekir.
-- Muhasebe bölümü ön muhasebe içindir, resmî defter ya da beyanname yerine geçmez. Tevkifatlı ve dövizli fatura, stok, bordro ve önceki aydan devreden KDV yok. Hesap seçimleri bir mali müşavire onaylatılmalı.
-- Kullanıcı girişi yok; işlemi yapan kişinin adı elle yazılıyor. İnternete açmadan önce giriş eklenmeli.
+- Örnek belgeler ve firmalar uydurma. Gerçek belgelerdeki başarısı ölçülmedi.
+- Claude ile okuma yolu sahte cevaplarla test edildi, gerçek modelle ölçülmedi. `python degerlendir.py --claude` bunu yapar.
+- Muhasebe bölümü ön muhasebe içindir, resmî defter ya da beyanname yerine geçmez. Tevkifatlı ve dövizli fatura, stok ve bordro yok. Hesap seçimleri bir mali müşavire onaylatılmalı.
+- e-Fatura XML dosyası okunmaz, PDF'i gerekir. Logo, Netsis gibi programlara bağlı değil; fişler Excel olarak indirilir.
 
-## Test
+## Geliştirme
 
 ```bash
-pip install pytest && pytest
+pip install -r requirements-gelistirme.txt
+pytest
 ```
+
+`lojistik_evrak/tahmin.py` ayrı bir denemedir: varış süresi tahmininde hatayı simülasyon verisinde 2,16 saatten 1,71 saate indiriyor. Programda kullanılmaz.
+
+Yazı tipi: Fira Sans (SIL Open Font License).
