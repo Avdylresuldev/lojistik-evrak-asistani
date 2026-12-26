@@ -37,8 +37,8 @@
   "belge_no": "FTR2026000000001",
   "tarih": "2026-12-20",
   "ara_toplam": "107683.58",
-  "kdv": "21536.72",
-  "genel_toplam": "129220.30"
+  "kdv": "0.00",
+  "genel_toplam": "107683.58"
  },
  {
   "dosya": "SVK-5001_irsaliye.pdf",
@@ -152,8 +152,8 @@
   "belge_no": "FTR2026000000002",
   "tarih": "2026-12-10",
   "ara_toplam": "54352.36",
-  "kdv": "10870.47",
-  "genel_toplam": "65222.83"
+  "kdv": "0.00",
+  "genel_toplam": "54352.36"
  },
  {
   "dosya": "SVK-5002_irsaliye.pdf",
@@ -243,8 +243,8 @@
   "belge_no": "FTR2026000000003",
   "tarih": "2026-12-11",
   "ara_toplam": "5809.20",
-  "kdv": "1161.84",
-  "genel_toplam": "6971.04"
+  "kdv": "0.00",
+  "genel_toplam": "5809.20"
  },
  {
   "dosya": "SVK-5003_irsaliye.pdf",
@@ -310,8 +310,8 @@
   "belge_no": "FTR2026000000004",
   "tarih": "2026-12-01",
   "ara_toplam": "30545.27",
-  "kdv": "6109.05",
-  "genel_toplam": "36654.32"
+  "kdv": "0.00",
+  "genel_toplam": "30545.27"
  },
  {
   "dosya": "SVK-5004_irsaliye.pdf",

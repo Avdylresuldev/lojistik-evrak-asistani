@@ -45,7 +45,7 @@ def vkn(r: random.Random) -> str:
             return s
 
 
-def ciz(yol: Path, tur: str, sablon: str, v: dict) -> None:
+def ciz(yol: Path, tur: str, sablon: str, v: dict, para: str = "EUR") -> None:
     c = canvas.Canvas(str(yol), pagesize=A4, invariant=1)
     c.setFont("Belge", 16)
     c.drawString(50, 790, BASLIK[tur])
@@ -53,7 +53,8 @@ def ciz(yol: Path, tur: str, sablon: str, v: dict) -> None:
     y = 755
     gun = date.fromisoformat(v["tarih"])
     if sablon == "A":
-        ust = [(NO_ADI[tur], v["belge_no"]), ("Tarih", gun.strftime("%d.%m.%Y")), ("Sevkiyat No", v["sevkiyat_no"]),
+        sevkiyat = [("Sevkiyat No", v["sevkiyat_no"])] if "sevkiyat_no" in v else []
+        ust = [(NO_ADI[tur], v["belge_no"]), ("Tarih", gun.strftime("%d.%m.%Y")), *sevkiyat,
                ("Gönderici", v["gonderici"]), ("Gönderici VKN", v["gonderici_vkn"]), ("Alıcı", v["alici"])]
     else:
         ust = [("Belge numarası", v["belge_no"]),
@@ -88,7 +89,7 @@ def ciz(yol: Path, tur: str, sablon: str, v: dict) -> None:
                 ("Brüt Ağırlık (kg)" if sablon == "A" else "Ağırlık brüt", bicim(Decimal(v["brut_kg"])))]
     if fatura:
         adlar = ("Ara Toplam", "KDV", "Genel Toplam") if sablon == "A" else ("Net tutar", "Vergi", "Ödenecek")
-        alt += [(ad, bicim(Decimal(v[a])) + " EUR")
+        alt += [(ad, f"{bicim(Decimal(v[a]))} {para}")
                 for ad, a in zip(adlar, ("ara_toplam", "kdv", "genel_toplam"), strict=True)]
     for ad, deger in alt:
         c.drawString(50, y, f"{ad}: {deger}")
@@ -98,12 +99,17 @@ def ciz(yol: Path, tur: str, sablon: str, v: dict) -> None:
     c.save()
 
 
+def font_yukle() -> None:
+    if "Belge" in pdfmetrics.getRegisteredFontNames():
+        return
+    font = next((f for f in FONTLAR if f and Path(f).exists()), None)
+    if font is None:
+        raise FileNotFoundError("TTF font bulunamadı. PDF_FONT ortam değişkenine bir .ttf yolu yazın.")
+    pdfmetrics.registerFont(TTFont("Belge", font))
+
+
 def uret(adet: int, hedef: Path, tohum: int = 11, hata_orani: float = 0.25) -> list[dict]:
-    if "Belge" not in pdfmetrics.getRegisteredFontNames():
-        font = next((f for f in FONTLAR if f and Path(f).exists()), None)
-        if font is None:
-            raise FileNotFoundError("TTF font bulunamadı. PDF_FONT ortam değişkenine bir .ttf yolu yazın.")
-        pdfmetrics.registerFont(TTFont("Belge", font))
+    font_yukle()
     r = random.Random(tohum)
     hedef.mkdir(parents=True, exist_ok=True)
     cevaplar = []
@@ -116,7 +122,7 @@ def uret(adet: int, hedef: Path, tohum: int = 11, hata_orani: float = 0.25) -> l
             kalemler.append({"aciklama": mal, "miktar": str(miktar), "birim_fiyat": str(fiyat),
                              "tutar": str(miktar * fiyat)})
         ara = sum(Decimal(k["tutar"]) for k in kalemler)
-        kdv = (ara * Decimal("0.20")).quantize(Decimal("0.01"))
+        kdv = Decimal("0.00")  # alıcı yurt dışında: ihracat teslimi KDV'den istisnadır
         ortak = {"sevkiyat_no": no, "gonderici": r.choice(FIRMALAR), "gonderici_vkn": vkn(r),
                  "alici": r.choice(ALICILAR), "kalemler": kalemler, "kap_adedi": str(r.randint(4, 90)),
                  "brut_kg": str(Decimal(r.randint(20000, 2200000)) / 100)}

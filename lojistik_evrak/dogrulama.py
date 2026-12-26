@@ -33,10 +33,12 @@ def vkn_gecerli(vkn: str) -> bool:
     return (10 - toplam % 10) % 10 == int(vkn[9])
 
 
-def belge_kontrol(b: Belge) -> list[str]:
+def belge_kontrol(b: Belge, sevkiyat: bool = True) -> list[str]:
+    """sevkiyat=False: muhasebeye gelen gider faturasında sevkiyat numarası aranmaz."""
     if b.tur == "bilinmiyor":
         return ["Belge türü anlaşılamadı"]
-    sorunlar = [f"{AD[a]} okunamadı" for a in ZORUNLU[b.tur] if getattr(b, a) is None]
+    sorunlar = [f"{AD[a]} okunamadı" for a in ZORUNLU[b.tur]
+                if getattr(b, a) is None and (sevkiyat or a != "sevkiyat_no")]
     if not b.kalemler:
         sorunlar.append("Kalem satırı bulunamadı")
     if b.gonderici_vkn and not vkn_gecerli(b.gonderici_vkn):

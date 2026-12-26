@@ -1,0 +1,94 @@
+{% extends "taban.html" %}
+{% block baslik %}Muhasebe{% endblock %}
+{% block icerik %}
+<div class="ust">
+  <div>
+    <h1>Muhasebe</h1>
+    <p class="alt" style="margin:0">Durum tarihi {{ bugun.strftime('%d.%m.%Y') }}. Tutarlar TL.</p>
+  </div>
+  <form action="{{ url_for('muhasebe_yukle') }}" method="post" enctype="multipart/form-data">
+    <input type="file" name="dosya" accept="application/pdf,.csv" multiple required aria-label="Fatura PDF ya da ekstre CSV seç">
+    <button>Fatura ya da ekstre yükle</button>
+  </form>
+</div>
+<ul class="sayac">
+  <li><b>{{ faturalar | length }}</b>onay bekleyen fatura</li>
+  <li><b>{{ hareketler | length }}</b>eşleşmeyen banka hareketi</li>
+  <li><b>{{ tl(vadeler | selectattr('yon', 'equalto', 'giden') | sum('kalan')) }}</b>vadesi geçmiş alacak</li>
+  <li><b>{{ tl(kdv.odenecek or kdv.devreden) }}</b>{{ 'ödenecek' if kdv.odenecek else 'devreden' }} KDV, {{ ay }}</li>
+</ul>
+<form method="post">
+<button disabled hidden></button>{# Enter tuşu ilk faturayı yanlışlıkla kaydetmesin #}
+<p class="kisi"><label>İşlemi yapan <input type="text" name="kullanici" required placeholder="Adın"></label></p>
+<section>
+  <div class="bas"><h2>Onay bekleyen faturalar</h2></div>
+  <table>
+    {% for f in faturalar %}
+    <tr>
+      <td><b>{{ f.cari }}</b><br><span class="kucuk">{{ f.no }}</span></td>
+      <td>{{ f.aciklama }}
+        {% if f.sorunlar %}<ul class="sorun">{% for x in f.sorunlar %}<li>{{ x }}</li>{% endfor %}</ul>
+        {% else %}<br><span class="kucuk">{{ f.neden }}</span>{% endif %}</td>
+      <td class="sayi">{{ tl(f.toplam) }}<br><span class="kucuk">KDV {{ tl(f.kdv) }}</span></td>
+      <td class="is">
+        {% if cari_yok in f.sorunlar %}
+          <button formaction="{{ url_for('cari_ac', kimlik=f.id) }}">Cari kart aç</button>
+        {% elif f.sorunlar %}
+          <input type="text" name="neden_{{ f.id }}" value="{{ f.sorunlar[0] }}" aria-label="Ret nedeni">
+          <button class="ikincil" formaction="{{ url_for('fatura_reddet', kimlik=f.id) }}">Reddet</button>
+        {% else %}
+          <select name="hesap_{{ f.id }}" aria-label="Hesap" {% if f.guven < esik %}class="emin-degil"{% endif %}>
+            {% if f.guven < esik %}<option value="">Hesap seç</option>{% endif %}
+            {% for h in gider %}<option value="{{ h }}" {% if h == f.hesap and f.guven >= esik %}selected{% endif %}>{{ h }} {{ HESAP[h] }}{% if h == f.hesap and f.guven < esik %} (öneri){% endif %}</option>{% endfor %}
+          </select>
+          <button formaction="{{ url_for('fatura_kaydet', kimlik=f.id) }}">Kaydet</button>
+        {% endif %}
+      </td>
+    </tr>
+    {% else %}<tr><td>Bekleyen fatura yok.</td></tr>{% endfor %}
+  </table>
+</section>
+<section>
+  <div class="bas"><h2>Eşleşmeyen banka hareketleri</h2></div>
+  <table>
+    {% for h in hareketler %}
+    <tr>
+      <td>{{ h.tarih[8:] }}.{{ h.tarih[5:7] }}.{{ h.tarih[:4] }}</td>
+      <td>{{ h.aciklama }}<br><span class="kucuk">{{ h.neden }}{% if h.oneri %}: {{ h.oneri | map('fatura_no') | join(', ') }}{% endif %}</span></td>
+      <td class="sayi">{{ tl(h.tutar) }}</td>
+      <td class="is">
+        {% if h.oneri %}
+          <input type="hidden" name="fatura_{{ h.id }}" value="{{ h.oneri | join(',') }}">
+          <button formaction="{{ url_for('banka_onay', kimlik=h.id) }}">Eşleştir</button>
+        {% elif h.tutar < 0 %}
+          <button formaction="{{ url_for('banka_gider', kimlik=h.id) }}">780 gidere yaz</button>
+        {% else %}<span class="kucuk">Elle incele</span>{% endif %}
+      </td>
+    </tr>
+    {% else %}<tr><td>Bekleyen hareket yok.</td></tr>{% endfor %}
+  </table>
+</section>
+</form>
+<div class="iki">
+  <section>
+    <div class="bas"><h2>Vadesi geçenler</h2></div>
+    <table>
+      {% for v in vadeler %}
+      <tr><td>{{ v.cari }}<br><span class="kucuk">{{ v.no }}, {{ 'alacak' if v.yon == 'giden' else 'borç' }}</span></td>
+        <td><span class="etiket {{ 'inceleme' if v.gecikme > 30 }}">{{ v.gecikme }} gün</span></td>
+        <td class="sayi">{{ tl(v.kalan) }}</td></tr>
+      {% else %}<tr><td>Vadesi geçen yok.</td></tr>{% endfor %}
+    </table>
+  </section>
+  <section>
+    <div class="bas"><h2>Mizan</h2><a href="{{ url_for('defter') }}">Fişleri gör</a></div>
+    <table>
+      <tr class="kucuk"><td>Hesap</td><td class="sayi">Borç</td><td class="sayi">Alacak</td></tr>
+      {% for m in mizan %}
+      <tr><td>{{ m.hesap }} {{ HESAP[m.hesap] }}</td><td class="sayi">{{ tl(m.borc) }}</td><td class="sayi">{{ tl(m.alacak) }}</td></tr>
+      {% endfor %}
+      <tr class="toplam"><td>Toplam</td><td class="sayi">{{ tl(mizan | sum('borc')) }}</td><td class="sayi">{{ tl(mizan | sum('alacak')) }}</td></tr>
+    </table>
+  </section>
+</div>
+{% endblock %}

@@ -7,7 +7,9 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='stil.css') }}">
 </head>
 <body>
-  <header><a href="{{ url_for('liste') }}">Evrak Asistanı</a><span>Okuma yöntemi: {{ cikarici }}</span></header>
+  <header><a href="{{ url_for('liste') }}">Evrak Asistanı</a>
+    <nav><a href="{{ url_for('liste') }}">Sevkiyatlar</a><a href="{{ url_for('muhasebe') }}">Muhasebe</a></nav>
+    <span>Okuma yöntemi: {{ cikarici }}</span></header>
   <main>{% block icerik %}{% endblock %}</main>
 </body>
 </html>

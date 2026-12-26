@@ -1,0 +1,23 @@
+{% extends "taban.html" %}
+{% block baslik %}Yevmiye fişleri{% endblock %}
+{% block icerik %}
+<h1>Yevmiye fişleri</h1>
+<p class="alt">En yeni üstte. Kayıt silinmez; yanlış kayıt ters fişle düzeltilir. <a href="{{ url_for('muhasebe') }}">Muhasebeye dön</a></p>
+{% for fis, iptal_olur in fisler %}
+<section>
+  <div class="bas"><h2>Fiş {{ fis[0].fis }}</h2><span class="kucuk">{{ fis[0].aciklama }}, {{ fis[0].tarih }}, yapan: {{ fis[0].kullanici }}</span></div>
+  <table>
+    <tr class="kucuk"><td>Hesap</td><td class="sayi">Borç</td><td class="sayi">Alacak</td></tr>
+    {% for s in fis %}<tr><td>{{ s.hesap }} {{ HESAP[s.hesap] }}</td><td class="sayi">{{ tl(s.borc) if s.borc }}</td><td class="sayi">{{ tl(s.alacak) if s.alacak }}</td></tr>{% endfor %}
+  </table>
+  {% if iptal_olur %}
+  <details><summary>Ters kayıtla iptal et</summary>
+    <form method="post" action="{{ url_for('fatura_iptal', kimlik=fis[0].fatura_id) }}">
+      <input type="text" name="neden" required placeholder="İptal nedeni" aria-label="İptal nedeni">
+      <input type="text" name="kullanici" required placeholder="Adın" aria-label="İşlemi yapan">
+      <button class="ikincil">Ters kayıt yaz</button>
+    </form></details>
+  {% endif %}
+</section>
+{% else %}<p>Henüz fiş yok.</p>{% endfor %}
+{% endblock %}
