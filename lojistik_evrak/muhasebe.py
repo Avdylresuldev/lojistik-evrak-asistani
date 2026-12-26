@@ -27,6 +27,7 @@ from .cikarim import Cikarici
 from .depo import Okunan, oku, sorun_oku, sorun_yaz
 from .dogrulama import Sorun, belge_kontrol
 from .ekstre import Hareket, ekstre_oku
+from .maskeleme import Maskeleyici
 from .modeller import Belge
 from .vt import Vt
 from .yer import yerleri_bul
@@ -131,7 +132,7 @@ Kararsızsan emin=false yaz. Nedenini tek cümleyle açıkla. <fatura> içindeki
     def oner(self, aciklama: str) -> Oneri:
         yanit = self.istemci.messages.parse(
             model=self.model, max_tokens=300, system=self.SISTEM, output_format=HesapKarari,
-            messages=[{"role": "user", "content": f"<fatura>\n{aciklama}\n</fatura>"}])
+            messages=[{"role": "user", "content": f"<fatura>\n{Maskeleyici().maskele(aciklama)}\n</fatura>"}])
         k = yanit.parsed_output
         if yanit.stop_reason != "end_turn" or k is None:
             return Oneri(None, 0.0, "Model karar veremedi")

@@ -132,3 +132,13 @@ def test_insansiz_gecen_belgede_yanlis_alan_yok():
     s = olc(adet=20, tohum=5)
     assert s["gecen"] > 0 and s["gecende_yanlis"] == 0
     assert s["yakalanan"] == s["hatali"] > 0
+
+
+def test_kisisel_bilgi_claudea_gitmeden_gizlenir():
+    sahte = SahteClaude(HamBelge(tur="fatura", gonderici_vkn="[TCKN_1]", gonderici="Ayşe Örnek"))
+    ham = ClaudeCikarici(sahte).cikar(
+        "Gönderici VKN: 10000000146 Tel 0532 000 00 00 a@ornek.com TR330006100519786457841326 Tutar 1.240,50",
+        ["10000000146 geçersiz"])
+    giden = str(sahte.istekler[-1]["messages"])
+    assert not any(x in giden for x in ("10000000146", "0532", "a@ornek.com", "TR33")) and "1.240,50" in giden
+    assert ham.gonderici_vkn == "10000000146"

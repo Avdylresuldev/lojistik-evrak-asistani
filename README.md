@@ -43,8 +43,6 @@ Windows'ta kaynak koddan çalıştırmak istersen `baslat.bat` dosyasına çift 
 3. PDF'leri ve banka ekstresini (Excel ya da CSV) ana sayfadaki kutuya bırak. Hangi belgenin nereye ait olduğunu program ayırır.
 4. Ekip arkadaşlarına **Yönetim** sayfasından hesap aç.
 
-Belgeler ve kayıtlar senin bilgisayarında durur. Claude anahtarı girersen belgelerin içeriği okunmak üzere Anthropic'e gönderilir.
-
 **Ofisteki herkes için** bir sunucuya Docker ile kurulur:
 
 ```bash
@@ -53,6 +51,16 @@ docker compose logs      # ilk kurulum adresi ve kodu burada yazar
 ```
 
 Program yalnızca o makineden açılır. Ağa açarken önüne https sağlayan nginx ya da Caddy koy, ayarları `.env.example` dosyasında. Parolanı unutursan: `python -m lojistik_evrak parola KULLANICI`.
+
+## Güvenlik ve KVKK
+
+- **Veri sende kalır.** Belgeler ve kayıtlar senin bilgisayarında durur. Anahtar girmezsen hiçbir şey dışarı çıkmaz.
+- **Gönderilmeden önce maskelenir.** Claude anahtarı girersen belgenin yazısı okunmak üzere Anthropic'e gider. T.C. kimlik no, telefon, IBAN, e-posta, kart ve plaka önce gizlenir, cevap gelince yerine konur.
+- **Maskelenmeyenler.** Kişi adları ve adresler gizlenmez. Taranmış belge resim olarak gittiği için içindeki hiçbir şey gizlenemez.
+- **Herkes kendi hesabıyla girer.** Parolalar şifrelenmiş durur. Belgeyi kimin düzelttiği ve onayladığı kayıtlıdır.
+- **Son karar insanda.** Program önerir, kaydı çalışan onaylar.
+
+Bu önlemler KVKK için işe yarar ama tek başına yetmez: aydınlatma metni, veri işleme sözleşmesi ve yurt dışına aktarım şartları firmanın sorumluluğundadır. Bir hukukçuya danış.
 
 ## Neleri yakalar
 

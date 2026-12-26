@@ -9,7 +9,7 @@
     <p style="margin:10px 0">{% if okuma == 'Claude' %}Belgeleri Claude okuyor.{% else %}Şu an yalnızca örnek belgelerin düzeni okunuyor. Kendi belgelerin için Claude anahtarı gerekir.{% endif %}</p>
     {% if ortamdan %}<p class="kucuk">Anahtar .env dosyasından geliyor.</p>{% else %}
     <form method="post"><label>Claude API anahtarı{% if anahtar %}, kayıtlı olan {{ anahtar[-4:] }} ile bitiyor{% endif %} <input type="password" name="anahtar" autocomplete="off" placeholder="{{ 'Yenisini yaz ya da boş bırakıp kaydederek sil' if anahtar else 'sk-ant-…' }}"></label>
-      <p class="kucuk" style="margin-top:8px">Anahtar girilirse belgelerin içeriği okunmak üzere Anthropic'e gönderilir ve kullanım kadar ücret ödersin.</p><button style="margin-top:12px">Kaydet</button></form>{% endif %}</section>
+      <p class="kucuk" style="margin-top:8px">Anahtar girilirse belgelerin yazısı okunmak üzere Anthropic'e gönderilir ve kullanım kadar ücret ödersin. T.C. kimlik no, telefon, IBAN, e-posta, kart ve plaka gönderilmeden önce gizlenir. <b>Kişi adları ve taranmış resimler gizlenmez.</b></p><button style="margin-top:12px">Kaydet</button></form>{% endif %}</section>
   <section class="sayfa"><h2>Kullanıcılar</h2>
     <table class="tablo" style="margin:8px 0 16px">{% for k in kullanicilar %}<tr><td>{{ k.ad }}<br><span class="kucuk">{{ 'Yönetici' if k.rol == 'yonetici' else 'Çalışan' }}</span></td>
       <td class="sayi">{% if k.id != kullanici.id %}<form method="post" action="{{ url_for('kullanici_kapat', kimlik=k.id) }}"><button class="acik">Hesabı kapat</button></form>{% endif %}</td></tr>{% endfor %}</table>
