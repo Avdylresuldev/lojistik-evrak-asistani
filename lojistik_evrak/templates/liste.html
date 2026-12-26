@@ -1,0 +1,39 @@
+{% extends "taban.html" %}
+{% block icerik %}
+<div class="ust">
+  <div>
+    <h1>Sevkiyatlar</h1>
+    <p class="alt" style="margin:0">Fatura, irsaliye ve gümrük belgeleri okunur, birbiriyle karşılaştırılır.</p>
+  </div>
+  <form action="{{ url_for('form_yukle') }}" method="post" enctype="multipart/form-data">
+    <input type="file" name="dosya" accept="application/pdf" multiple required aria-label="PDF seç">
+    <button>Belge yükle</button>
+  </form>
+</div>
+<ul class="sayac">
+  <li><b>{{ toplam }}</b>belge</li>
+  {% for d, n in sayac.items() %}<li><b>{{ n }}</b>{{ DURUM[d] | lower }}</li>{% endfor %}
+</ul>
+{% for s in sevkiyatlar %}
+<section>
+  <div class="bas">
+    <h2>{{ s.no }}</h2>
+    {% if s.sorunlar %}<ul class="sorun">{% for x in s.sorunlar %}<li>{{ x }}</li>{% endfor %}</ul>
+    {% elif s.no.startswith('SVK') %}<span class="etiket">Belgeler birbirini tutuyor</span>{% endif %}
+  </div>
+  <table>
+    {% for b in s.belgeler %}
+    <tr>
+      <td><a href="{{ url_for('belge', kimlik=b.id) }}">{{ TUR[b.belge.tur] }}</a></td>
+      <td>{{ b.belge.belge_no or b.dosya }}
+        {% if b.sorunlar %}<ul class="sorun">{% for x in b.sorunlar[:2] %}<li>{{ x }}</li>{% endfor %}
+          {% if b.sorunlar | length > 2 %}<li>ve {{ b.sorunlar | length - 2 }} sorun daha</li>{% endif %}</ul>{% endif %}</td>
+      <td class="durum"><span class="etiket {{ b.durum }}">{{ DURUM[b.durum] }}</span></td>
+    </tr>
+    {% endfor %}
+  </table>
+</section>
+{% else %}
+<p>Henüz belge yok. Yukarıdan PDF yükleyerek başlayın.</p>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "taban.html" %}
+{% block baslik %}{{ b.belge.belge_no or b.dosya }}{% endblock %}
+{% block icerik %}
+<div class="ust">
+  <div>
+    <h1>{{ TUR[b.belge.tur] }} {{ b.belge.belge_no or '' }}</h1>
+    <p class="alt" style="margin:0">{{ b.dosya }}</p>
+  </div>
+  <span class="etiket {{ b.durum }}">{{ DURUM[b.durum] }}</span>
+</div>
+<div class="iki">
+  <iframe src="{{ url_for('pdf', kimlik=b.id) }}" title="Belgenin aslı"></iframe>
+  <form class="kutu" method="post">
+    {% if b.sorunlar %}
+    <div class="uyari"><b>Kontrol edin</b><ul class="sorun">{% for x in b.sorunlar %}<li>{{ x }}</li>{% endfor %}</ul></div>
+    {% endif %}
+    {% for alan in alanlar %}
+    <label>{{ ALAN[alan] }}
+      {% if alan == 'kalemler' %}<textarea name="kalemler">{{ goster(b.belge.kalemler) }}</textarea>
+      {% else %}<input type="text" name="{{ alan }}" value="{{ goster(b.belge[alan]) }}">{% endif %}
+    </label>
+    {% endfor %}
+    <button>Kaydet ve onayla</button>
+    <ul class="gecmis">{% for g in gecmis %}<li>{{ g.zaman }}: {{ g.olay }} ({{ g.ayrinti }})</li>{% endfor %}</ul>
+  </form>
+</div>
+{% endblock %}

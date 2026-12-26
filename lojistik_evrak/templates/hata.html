@@ -1,0 +1,6 @@
+{% extends "taban.html" %}
+{% block icerik %}
+<h1>Bazı dosyalar okunamadı</h1>
+<ul class="sorun">{% for h in hatalar %}<li>{{ h.dosya }}: {{ h.hata }}</li>{% endfor %}</ul>
+<p>Diğer dosyalar kaydedildi. <a href="{{ url_for('liste') }}">Listeye dön</a></p>
+{% endblock %}
