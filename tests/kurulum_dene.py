@@ -35,8 +35,9 @@ def iste(yol: str, form: dict | None = None, dosyalar: list[Path] | None = None)
         return y.read().decode("utf-8", errors="replace")
 
 
-def bekle(saniye: int = 300) -> None:
-    for _ in range(saniye):
+def bekle(saniye: int = 240) -> None:
+    son = time.monotonic() + saniye
+    while time.monotonic() < son:
         try:
             iste("/saglik")
             return

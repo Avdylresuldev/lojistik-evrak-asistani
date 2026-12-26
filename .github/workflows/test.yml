@@ -2,6 +2,10 @@ name: test
 
 on: [push, pull_request]
 
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -39,7 +43,7 @@ jobs:
           python-version: "3.13"
       - name: Başlat
         run: |
-          if [ "$RUNNER_OS" = Windows ]; then cmd //c baslat.bat > program.log 2>&1 &
+          if [ "$RUNNER_OS" = Windows ]; then cmd //c '.\baslat.bat' > program.log 2>&1 &
           else ./baslat.sh > program.log 2>&1 & fi
           python tests/kurulum_dene.py
       - run: cat program.log

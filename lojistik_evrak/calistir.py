@@ -48,7 +48,10 @@ def zaten_acik(port: int) -> bool:
 
 def denemek_mi() -> bool:
     print("\n  1  Hemen dene: örnek belgelerle açılır, parola istemez\n  2  Kur: kendi belgelerinle kullan\n")
-    return input("1 ya da 2 yazıp Enter'a bas (boş bırakırsan 1): ").strip() != "2"
+    try:
+        return input("1 ya da 2 yazıp Enter'a bas (boş bırakırsan 1): ").strip() != "2"
+    except EOFError:  # klavye bağlı değil: sunucu ya da otomatik deneme
+        return False
 
 
 def baslat(ad: str, port: int, kur: Callable[[Path, str, bool], tuple[Flask, Vt]]) -> None:
