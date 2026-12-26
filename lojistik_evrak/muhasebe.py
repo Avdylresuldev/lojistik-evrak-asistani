@@ -91,13 +91,13 @@ KELIMELER = {
 }
 
 
-def _kucult(s: str) -> str:
+def kucult(s: str) -> str:
     return s.replace("I", "ı").replace("İ", "i").lower()
 
 
 class KuralHesapci:
     def oner(self, aciklama: str) -> Oneri:
-        m = _kucult(aciklama)
+        m = kucult(aciklama)
         bulunan = {h: r.group() for h, d in KELIMELER.items() if (r := re.search(rf"\b(?:{d})", m))}
         if len(bulunan) == 1:
             hesap, kelime = next(iter(bulunan.items()))
@@ -166,7 +166,7 @@ def _ad_orani(cari: str, aciklama: str) -> float:
     ceviri = str.maketrans("çğıöşü", "cgiosu")
 
     def kokler(s: str) -> set[str]:
-        return {k.translate(ceviri)[:5] for k in re.findall(r"\w+", _kucult(s)) if k not in SIRKET_EKI and len(k) > 2}
+        return {k.translate(ceviri)[:5] for k in re.findall(r"\w+", kucult(s)) if k not in SIRKET_EKI and len(k) > 2}
 
     ad = kokler(cari)
     return len(ad & kokler(aciklama)) / len(ad) if ad else 0.0
@@ -187,7 +187,7 @@ def eslestir(aciklama: str, tutar: int, acik: list[AcikFatura]) -> Eslesme:
     ayni_ad = [f for f in acik if oran[f.id] == 1] or [f for f in acik if oran[f.id] >= 0.5]
     ayni = [f for f in ayni_ad if f.kalan == tutar]
     if len(ayni) == 1:
-        if AYRI_IS.search(_kucult(aciklama)):
+        if AYRI_IS.search(kucult(aciklama)):
             return Eslesme([ayni[0].id], False, "Firma ve tutar aynı, ama açıklama avans ya da iade diyor")
         if oran[ayni[0].id] < 1:
             return Eslesme([ayni[0].id], False, "Tutar aynı, firma adı yalnızca kısmen uyuyor")

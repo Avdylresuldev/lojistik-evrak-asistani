@@ -163,6 +163,7 @@ def test_demo_sayfalari(demo):
     for yol in ("/", "/sevkiyatlar", "/sevkiyat/SVK-5001", "/belge/1", "/muhasebe", "/muhasebe/fisler", "/yonetim"):
         assert demo.get(yol).status_code == 200, yol
     ana = demo.get("/").text
+    assert "yalnızca irsaliye eksik" in ana and "A.Ş.. " not in ana
     for baslik in ("vergi numarası yanlış", "hesap tutmuyor", "İrsaliye henüz gelmedi", "3 belge okunamadı",
                    "ikinci kez gelmiş", "KDV oranı yanlış", "bize kesilmemiş", "70 gündür ödeme yapılmadı"):
         assert baslik in ana, baslik

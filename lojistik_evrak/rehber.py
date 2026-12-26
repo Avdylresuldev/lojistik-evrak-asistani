@@ -14,7 +14,7 @@ from urllib.parse import quote
 from .depo import Depo
 from .dogrulama import AD, Sorun, miktar_toplami, vkn_son_hane
 from .modeller import Belge, goster
-from .muhasebe import Muhasebe
+from .muhasebe import Muhasebe, kucult
 
 BELGE = {"fatura": "Fatura", "irsaliye": "İrsaliye", "gumruk": "Gümrük beyannamesi", "bilinmiyor": "Belge"}
 BELGEDEKI = {"fatura": "faturada", "irsaliye": "irsaliyede", "gumruk": "gümrük beyannamesinde",
@@ -134,8 +134,8 @@ def sevkiyat_isi(sev: dict[str, Any], s: Sorun, kurum: str) -> Is:
                            "Mesaj hazır.",
                            "Düzeltilmiş PDF gelince ana sayfaya bırak. Eskisinin yerine kendisi geçer."],
                   kanitlar=kanitlar, **ortak,
-                  mesaj=_mesaj(f"{gonderici} ya da gümrük müşaviri", f"{no} sevkiyatında {ad.lower()} farkı", (
-                      f"{no} sevkiyatının belgelerinde {ad.lower()} birbirini tutmuyor: {yazan} yazıyor.\n\n"
+                  mesaj=_mesaj(f"{gonderici} ya da gümrük müşaviri", f"{no} sevkiyatında {kucult(ad)} farkı", (
+                      f"{no} sevkiyatının belgelerinde {kucult(ad)} birbirini tutmuyor: {yazan} yazıyor.\n\n"
                       "Araç gümrükte beklemesin diye doğru değeri teyit edip hatalı belgenin düzeltilmişini bugün "
                       "gönderebilir misiniz?"), kurum))
     if s.kod == "eksik":
@@ -143,13 +143,13 @@ def sevkiyat_isi(sev: dict[str, Any], s: Sorun, kurum: str) -> Is:
         kime = "Gümrük müşaviri" if alan == "gumruk" else gonderici
         return Is(3, baslik=f"{ad} henüz gelmedi", yap=f"{kime} göndersin",
                   neden="Üç belge tamamlanmadan karşılaştırma yapılamaz.",
-                  adimlar=[f"Göndermesi gereken: {kime}. Mesaj hazır.", "Gelince PDF'i ana sayfaya bırak."],
+                  adimlar=[f"Göndermesi gereken: {kime.rstrip('.')}. Mesaj hazır.", "Gelince PDF'i ana sayfaya bırak."],
                   kanitlar=[], **ortak,
-                  mesaj=_mesaj(kime, f"{no} sevkiyatı için {ad.lower()}", (
-                      f"{no} sevkiyatının evrakını tamamlıyoruz, yalnızca {ad.lower()} eksik.\n\n"
+                  mesaj=_mesaj(kime, f"{no} sevkiyatı için {kucult(ad)}", (
+                      f"{no} sevkiyatının evrakını tamamlıyoruz, yalnızca {kucult(ad)} eksik.\n\n"
                       "Araç planlandığı gibi çıkabilsin diye bugün gönderebilir misiniz?"), kurum))
     ayni = [b for b in belgeler if b["belge"].tur == alan]
-    return Is(3, baslik=f"Aynı sevkiyatta {len(ayni)} {BELGE[alan].lower()} var", yap="Geçerli olanı seç",
+    return Is(3, baslik=f"Aynı sevkiyatta {len(ayni)} {kucult(BELGE[alan])} var", yap="Geçerli olanı seç",
               neden="Hangisinin geçerli olduğuna program karar veremez.",
               adimlar=["İkisini de aç, geçerli olanı bul.", "Diğerinin sayfasında “Geçersiz say” düğmesine bas."],
               kanitlar=[_kanit(b, "belge_no") for b in ayni], **ortak)
