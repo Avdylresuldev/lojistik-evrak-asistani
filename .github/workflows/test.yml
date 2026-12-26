@@ -11,6 +11,7 @@ permissions:
 
 env:
   KURULUM_KODU: yalnizca-test
+  PYTHONUTF8: "1"
 
 jobs:
   test:
@@ -31,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -45,6 +46,24 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Windows ]; then cmd //c '.\baslat.bat' > program.log 2>&1 &
           else ./baslat.sh > program.log 2>&1 & fi
+          python tests/kurulum_dene.py
+      - run: cat program.log
+        if: always()
+
+  # Ayrı duruyor: Mac makineleri sırada uzun bekletebiliyor, indirme dosyasını geciktirmesin.
+  kurulum-mac:
+    runs-on: macos-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Başlat
+        run: |
+          ./baslat.sh > program.log 2>&1 &
           python tests/kurulum_dene.py
       - run: cat program.log
         if: always()
