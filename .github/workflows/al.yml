@@ -11,6 +11,12 @@ jobs:
       - run: |
           curl -fsSL -o gida.mp4 'https://d2ol7oe51mr4n9.cloudfront.net/user_3FRVPE0lYQtJe9qBuB1hXXQ9XFe/a5d75481-80c2-4243-a23f-fea67d784920.mp4'
           echo '2a70a01051d1f928f61bdc2ebf05538d13b8c1acb63f28f2e8b6c91d4186d0b4  gida.mp4' | sha256sum -c
+          curl -fsSL -o maliyet.mp4 'https://d2ol7oe51mr4n9.cloudfront.net/user_3FRVPE0lYQtJe9qBuB1hXXQ9XFe/c0734d26-30b3-49f5-bb24-a9ff5694ef7e.mp4'
+          echo 'fa0cf0dc5579be0840b75cc62f3cc4f33cfeb4684179be0840f3fb85963afbc5  maliyet.mp4' | sha256sum -c
+          curl -fsSL -o emlak.mp4 'https://d2ol7oe51mr4n9.cloudfront.net/user_3FRVPE0lYQtJe9qBuB1hXXQ9XFe/73989853-4f56-4990-826d-9da66023303d.mp4'
+          echo '22731ce329d20dc50500204c92a806bdc1e035aa0ed8438c819141c44bfb1560  emlak.mp4' | sha256sum -c
+          curl -fsSL -o hastane.mp4 'https://d2ol7oe51mr4n9.cloudfront.net/user_3FRVPE0lYQtJe9qBuB1hXXQ9XFe/2b39f707-2782-4738-811a-3892655d9721.mp4'
+          echo '1e05d8961bc1335acf16c618e8c5c03e9175c8f57b9256b26867cc98fa809b28  hastane.mp4' | sha256sum -c
           git config user.name "Avdylresul Babayev"
           git config user.email "147424593+Avdylresuldev@users.noreply.github.com"
           git add *.mp4 && git commit -qm "video" && git push -q
