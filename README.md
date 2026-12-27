@@ -1,6 +1,6 @@
 # Evrak Asistanı
 
-https://github.com/user-attachments/assets/4d1145a8-5990-4f49-9b28-06d3ca635ae3
+https://github.com/user-attachments/assets/170ad282-26aa-4fc7-bf34-9fd240c52ec0
 
 3 dakikalık Türkçe tanıtım. **Video sessiz başlar, sesi hoparlör simgesinden aç.** Konuşan ses bilgisayarla üretildi, videodaki firmalar ve belgeler uydurma. Video açılmazsa [buradan indir](https://github.com/Avdylresuldev/lojistik-evrak-asistani/raw/main/docs/tanitim.mp4).
 
